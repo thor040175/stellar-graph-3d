@@ -6,6 +6,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { createSky } from "./sky";
 import { forceSimulation, forceLink, forceManyBody, forceCenter } from "d3-force-3d";
 
 const VIEW_TYPE = "stellar-graph";
@@ -26,6 +27,7 @@ interface Settings {
   performance: boolean; cameraReverse: boolean; startView: "default" | "expansion" | "spiral"; spinClockwise: boolean;
   darkMatter: boolean; moons: boolean; planets: boolean; rings: boolean; lens: boolean;
   sound: boolean; volume: number; autoThrottle: boolean; subClusters: boolean; showStats: boolean; denseCore: boolean;
+  realSky: boolean; skyLines: boolean;
 }
 const DEFAULTS: Settings = {
   language: "auto", cometCount: 260, glow: 0.35, nebula: 1, shootingStars: true, pulseDays: 7, timeSeconds: 60,
@@ -33,6 +35,7 @@ const DEFAULTS: Settings = {
   performance: false, cameraReverse: false, startView: "default", spinClockwise: true,
   darkMatter: true, moons: true, planets: true, rings: true, lens: true,
   sound: false, volume: 0.5, autoThrottle: true, subClusters: true, showStats: false, denseCore: false,
+  realSky: true, skyLines: false,
 };
 
 interface GNode { id: string; path: string; name: string; folder: string; deg: number; mtime: number; ctime: number; x?: number; y?: number; z?: number; vx?: number; vy?: number; vz?: number; }
@@ -93,6 +96,7 @@ const STR: Record<"de" | "en", Record<string, string>> = {
     sTitle: "Stellar Graph 3D", sLanguage: "Sprache", sLanguageD: "Sprache der Oberfläche.", sLangAuto: "Automatisch",
     sComets: "Kometen", sCometsD: "Anzahl der Lichtpunkte auf den Kanten. 0 schaltet sie ab.",
     sGlow: "Glow", sGlowD: "Stärke des Leuchtens (Bloom).", sNebula: "Nebel", sNebulaD: "Deckkraft der Ordner-Nebel.",
+    sRealSky: "Echter Sternenhimmel", sRealSkyD: "Zeigt im Hintergrund die hellsten echten Sterne, unsere Milchstraße sowie Andromeda und die Magellanschen Wolken.", sSkyLines: "Sternbilder einzeichnen", sSkyLinesD: "Verbindet die Sterne des Hintergrunds zu den bekannten Sternbildern.",
     sShooting: "Sternschnuppen", sShootingD: "Gelegentliche Sternschnuppen im Hintergrund.",
     sTime: "Dauer der Zeitreise (Sekunden)", sTimeD: "Wie lange ein Durchlauf von der ersten bis zur letzten Notiz dauert. Im Graphen zusätzlich per Tempo-Knopf änderbar.",
     sPulse: "Pulszeitraum (Tage)", sPulseD: "Notizen, die so kürzlich bearbeitet wurden, pulsieren.",
@@ -158,6 +162,7 @@ const STR: Record<"de" | "en", Record<string, string>> = {
     sTitle: "Stellar Graph 3D", sLanguage: "Language", sLanguageD: "Interface language.", sLangAuto: "Automatic",
     sComets: "Comets", sCometsD: "Number of light points running along links. 0 turns them off.",
     sGlow: "Glow", sGlowD: "Strength of the glow (bloom).", sNebula: "Nebulae", sNebulaD: "Opacity of the folder nebulae.",
+    sRealSky: "Real night sky", sRealSkyD: "Shows the brightest real stars in the background, our own Milky Way, and the Andromeda and Magellanic Cloud galaxies.", sSkyLines: "Draw constellations", sSkyLinesD: "Connects the background stars into the familiar constellations.",
     sShooting: "Shooting stars", sShootingD: "Occasional shooting stars in the background.",
     sTime: "Time travel duration (seconds)", sTimeD: "How long one run from the first to the last note takes. Also adjustable in the graph with the speed button.",
     sPulse: "Pulse period (days)", sPulseD: "Notes edited this recently pulse.",
@@ -241,7 +246,7 @@ class GraphSettingTab extends PluginSettingTab {
       slider("nebula", "Nebula", 0, 2, 0.1),
       slider("cometCount", "Comets", 0, 600, 20),
       slider("holeMinLinks", "Holes", 3, 40, 1),
-      toggle("shootingStars", "Shooting"), toggle("darkMatter", "Dark"), toggle("moons", "Moons"), toggle("planets", "Planets"),
+      toggle("shootingStars", "Shooting"), toggle("realSky", "RealSky"), toggle("skyLines", "SkyLines"), toggle("darkMatter", "Dark"), toggle("moons", "Moons"), toggle("planets", "Planets"),
       toggle("rings", "Rings"), toggle("lens", "Lens"), toggle("performance", "Perf"), toggle("cameraReverse", "CamRev"),
       toggle("autoThrottle", "Auto"), toggle("subClusters", "Sub"), toggle("showStats", "Stats"), toggle("denseCore", "Dense"),
       toggle("sound", "Sound"),
@@ -537,6 +542,8 @@ class GraphView extends ItemView {
     starGeo.setAttribute("position", new THREE.BufferAttribute(sp, 3));
     const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 1.2, color: 0x8a94c8, transparent: true, opacity: 0.5, depthWrite: false }));
     scene.add(stars);
+    const sky = S.realSky ? createSky({ lines: S.skyLines, glowTex: glowTexture(), pixelRatio: renderer.getPixelRatio() }) : null;
+    if (sky) scene.add(sky.group);
 
     // Knoten
     const sphere = new THREE.SphereGeometry(1, 20, 20);
@@ -1551,6 +1558,11 @@ class GraphView extends ItemView {
       lineGeo.attributes.position.needsUpdate = true;
       lineGeo.attributes.color.needsUpdate = true;
       stars.rotation.y += 0.00008;
+      if (sky) {
+        sky.group.position.copy(camera.position);
+        sky.group.rotation.y = stars.rotation.y;
+        sky.uniforms.uPx.value = renderer.getPixelRatio();
+      }
 
       // Dunkle Materie
       for (let k = 0; k < dmCount; k++) {
@@ -1799,6 +1811,7 @@ class GraphView extends ItemView {
       window.clearInterval(saveTimer);
       window.removeEventListener("keydown", onKey);
       sim.stop();
+      sky?.dispose();
       dom.removeEventListener("pointermove", onMove);
       dom.removeEventListener("pointerdown", onDown);
       dom.removeEventListener("pointerup", onUp);

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Real night sky as background: bright stars with their true colors, the Milky Way band, Andromeda and the Magellanic Clouds. Constellation lines can be switched on in the settings.
+
 ## 1.1.0
 
 - The settings page now uses the declarative settings API of Obsidian 1.13, so the settings show up in the Obsidian settings search. This raises the minimum Obsidian version to 1.13.0. Older versions stay on 1.0.3.

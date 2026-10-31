@@ -26,6 +26,7 @@ Galaxy mode (expansion layout with age colors): the oldest notes sit outside in 
 - Glowing stars sized by link count, star dust, folder nebulae that clear when you zoom in
 - Comets running along links, shooting stars, black holes with an accretion disk and gravitational lensing for the biggest hubs
 - Recently edited notes pulse, unlinked notes drift on the outer rim
+- A real night sky in the background: about 2,000 of the brightest stars with their true colors, our Milky Way, the Andromeda galaxy and the Magellanic Clouds, optionally with constellation lines
 
 **Navigation**
 - Search with fly-to, focus mode, hover cards with a preview, minimap
@@ -98,6 +99,7 @@ Stellar Graph 3D is free and open source. If it makes exploring your notes more 
 
 - three.js, MIT License
 - d3-force-3d, MIT License
+- Star positions and constellation lines come from [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn (BSD-3-Clause), based on the Hipparcos and Yale Bright Star catalogues
 - This plugin was created with the help of an AI assistant (Claude by Anthropic) and directed and tested by a human author.
 
 Released under the [MIT License](LICENSE).
