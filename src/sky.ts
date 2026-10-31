@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { SKY_STARS, SKY_LINES } from "./skydata";
+import { SKY_STARS, SKY_LINES, SKY_NAMES } from "./skydata";
 
 const RADIUS = 3500;
 const DEG = Math.PI / 180;
@@ -78,14 +78,30 @@ export interface Sky {
   dispose(): void;
 }
 
-export function createSky(opts: { lines: boolean; glowTex: THREE.Texture; pixelRatio: number }): Sky {
+function labelSprite(text: string, ra: number, dec: number): THREE.Sprite {
+  const c = createEl("canvas");
+  c.width = 256; c.height = 48;
+  const g = c.getContext("2d")!;
+  g.font = "22px Georgia, serif";
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillStyle = "rgba(170,190,255,0.9)";
+  g.fillText(text.toUpperCase().split("").join(" "), 128, 24);
+  const mat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
+  const sp = new THREE.Sprite(mat);
+  skyPoint(ra, dec, RADIUS * 0.97, sp.position);
+  sp.scale.set(RADIUS * 0.095, RADIUS * 0.095 * 48 / 256, 1);
+  sp.frustumCulled = false;
+  return sp;
+}
+
+export function createSky(opts: { lines: boolean; lang: "de" | "en"; glowTex: THREE.Texture; pixelRatio: number }): Sky {
   const group = new THREE.Group();
   const uniforms = { uPx: { value: opts.pixelRatio } };
   const tmp = new THREE.Vector3();
   const c = new THREE.Color();
 
   // The band of our own galaxy: dense towards the galactic centre in Sagittarius.
-  const bandN = 7000;
+  const bandN = 26000;
   const bp = new Float32Array(bandN * 3), bc = new Float32Array(bandN * 3), bs = new Float32Array(bandN);
   let made = 0;
   while (made < bandN) {
@@ -100,10 +116,10 @@ export function createSky(opts: { lines: boolean; glowTex: THREE.Texture; pixelR
     skyPoint(ra, dec, RADIUS, tmp);
     bp[made * 3] = tmp.x; bp[made * 3 + 1] = tmp.y; bp[made * 3 + 2] = tmp.z;
     const warm = Math.exp(-(wrapped * wrapped) / (2 * 30 * 30));
-    const k = (wide ? 0.035 : 0.055) * (0.5 + density * 0.5);
+    const k = (wide ? 0.011 : 0.017) * (0.5 + density * 0.5);
     c.setRGB(0.72 + 0.28 * warm, 0.78 + 0.1 * warm, 1.0 - 0.3 * warm);
     bc[made * 3] = c.r * k; bc[made * 3 + 1] = c.g * k; bc[made * 3 + 2] = c.b * k;
-    bs[made] = wide ? 22 : 12;
+    bs[made] = wide ? 18 : 8;
     made++;
   }
   group.add(pointCloud(bp, bc, bs, uniforms));
@@ -122,7 +138,9 @@ export function createSky(opts: { lines: boolean; glowTex: THREE.Texture; pixelR
   }
   group.add(pointCloud(sp, sc, ss, uniforms));
 
-  // Constellation lines.
+  const spriteMats: THREE.SpriteMaterial[] = [];
+
+  // Constellation lines and names.
   let lineGeo: THREE.BufferGeometry | null = null;
   if (opts.lines) {
     const seg: number[] = [];
@@ -137,10 +155,14 @@ export function createSky(opts: { lines: boolean; glowTex: THREE.Texture; pixelR
     const lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color: 0x6f86d0, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false }));
     lines.frustumCulled = false;
     group.add(lines);
+    for (const [ra, dec, de, en] of SKY_NAMES) {
+      const sp = labelSprite(opts.lang === "de" ? de : en, ra / 10, dec / 10);
+      group.add(sp);
+      spriteMats.push(sp.material);
+    }
   }
 
   // Neighbouring galaxies: Andromeda and the two Magellanic Clouds.
-  const spriteMats: THREE.SpriteMaterial[] = [];
   const addGalaxy = (ra: number, dec: number, widthDeg: number, heightDeg: number, tiltDeg: number, color: number, opacity: number) => {
     const mat = new THREE.SpriteMaterial({ map: opts.glowTex, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, rotation: tiltDeg * DEG });
     spriteMats.push(mat);
@@ -162,7 +184,7 @@ export function createSky(opts: { lines: boolean; glowTex: THREE.Texture; pixelR
         m.geometry?.dispose();
       });
       group.children.forEach((o) => { const mat = (o as THREE.Mesh).material; if (mat && !Array.isArray(mat) && "dispose" in mat) mat.dispose(); });
-      spriteMats.forEach((m) => m.dispose());
+      spriteMats.forEach((m) => { if (m.map !== opts.glowTex) m.map?.dispose(); m.dispose(); });
       lineGeo?.dispose();
     },
   };

@@ -96,7 +96,7 @@ const STR: Record<"de" | "en", Record<string, string>> = {
     sTitle: "Stellar Graph 3D", sLanguage: "Sprache", sLanguageD: "Sprache der Oberfläche.", sLangAuto: "Automatisch",
     sComets: "Kometen", sCometsD: "Anzahl der Lichtpunkte auf den Kanten. 0 schaltet sie ab.",
     sGlow: "Glow", sGlowD: "Stärke des Leuchtens (Bloom).", sNebula: "Nebel", sNebulaD: "Deckkraft der Ordner-Nebel.",
-    sRealSky: "Echter Sternenhimmel", sRealSkyD: "Zeigt im Hintergrund die hellsten echten Sterne, unsere Milchstraße sowie Andromeda und die Magellanschen Wolken.", sSkyLines: "Sternbilder einzeichnen", sSkyLinesD: "Verbindet die Sterne des Hintergrunds zu den bekannten Sternbildern.",
+    sRealSky: "Echter Sternenhimmel", sRealSkyD: "Zeigt im Hintergrund die hellsten echten Sterne, unsere Milchstraße sowie Andromeda und die Magellanschen Wolken.", sSkyLines: "Sternbilder einzeichnen", sSkyLinesD: "Verbindet die Sterne des Hintergrunds zu den bekannten Sternbildern und schreibt ihre Namen dazu.",
     sShooting: "Sternschnuppen", sShootingD: "Gelegentliche Sternschnuppen im Hintergrund.",
     sTime: "Dauer der Zeitreise (Sekunden)", sTimeD: "Wie lange ein Durchlauf von der ersten bis zur letzten Notiz dauert. Im Graphen zusätzlich per Tempo-Knopf änderbar.",
     sPulse: "Pulszeitraum (Tage)", sPulseD: "Notizen, die so kürzlich bearbeitet wurden, pulsieren.",
@@ -162,7 +162,7 @@ const STR: Record<"de" | "en", Record<string, string>> = {
     sTitle: "Stellar Graph 3D", sLanguage: "Language", sLanguageD: "Interface language.", sLangAuto: "Automatic",
     sComets: "Comets", sCometsD: "Number of light points running along links. 0 turns them off.",
     sGlow: "Glow", sGlowD: "Strength of the glow (bloom).", sNebula: "Nebulae", sNebulaD: "Opacity of the folder nebulae.",
-    sRealSky: "Real night sky", sRealSkyD: "Shows the brightest real stars in the background, our own Milky Way, and the Andromeda and Magellanic Cloud galaxies.", sSkyLines: "Draw constellations", sSkyLinesD: "Connects the background stars into the familiar constellations.",
+    sRealSky: "Real night sky", sRealSkyD: "Shows the brightest real stars in the background, our own Milky Way, and the Andromeda and Magellanic Cloud galaxies.", sSkyLines: "Draw constellations", sSkyLinesD: "Connects the background stars into the familiar constellations and writes their names.",
     sShooting: "Shooting stars", sShootingD: "Occasional shooting stars in the background.",
     sTime: "Time travel duration (seconds)", sTimeD: "How long one run from the first to the last note takes. Also adjustable in the graph with the speed button.",
     sPulse: "Pulse period (days)", sPulseD: "Notes edited this recently pulse.",
@@ -542,7 +542,7 @@ class GraphView extends ItemView {
     starGeo.setAttribute("position", new THREE.BufferAttribute(sp, 3));
     const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 1.2, color: 0x8a94c8, transparent: true, opacity: 0.5, depthWrite: false }));
     scene.add(stars);
-    const sky = S.realSky ? createSky({ lines: S.skyLines, glowTex: glowTexture(), pixelRatio: renderer.getPixelRatio() }) : null;
+    const sky = S.realSky ? createSky({ lines: S.skyLines, lang: resolveLang(S), glowTex: glowTexture(), pixelRatio: renderer.getPixelRatio() }) : null;
     if (sky) scene.add(sky.group);
 
     // Knoten
