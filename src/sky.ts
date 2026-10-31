@@ -101,7 +101,7 @@ export function createSky(opts: { lines: boolean; lang: "de" | "en"; glowTex: TH
   const c = new THREE.Color();
 
   // The band of our own galaxy: dense towards the galactic centre in Sagittarius.
-  const bandN = 45000;
+  const bandN = 30000;
   const bp = new Float32Array(bandN * 3), bc = new Float32Array(bandN * 3), bs = new Float32Array(bandN);
   let made = 0;
   while (made < bandN) {
@@ -111,19 +111,19 @@ export function createSky(opts: { lines: boolean; lang: "de" | "en"; glowTex: TH
     if (Math.random() * 1.75 > density) continue;
     const wide = Math.random() < 0.3;
     const g = (Math.random() + Math.random() + Math.random() - 1.5) * 2;
-    const b = g * (wide ? 14 : 6);
+    const b = g * (wide ? 6.5 : 2.6);
     // Star clouds and the dark rift of dust along the plane make the band uneven.
     const clouds = 0.65 + 0.35 * Math.sin(l * 0.23 + 1.3) * Math.sin(b * 0.31 + l * 0.07);
     if (Math.random() > clouds + 0.15) continue;
-    if (!wide && Math.abs(b) < 1.3 && l > 5 && l < 70 && Math.random() < 0.7) continue;
+    if (!wide && Math.abs(b) < 0.8 && l > 5 && l < 70 && Math.random() < 0.7) continue;
     const [ra, dec] = galacticToEquatorial(l, b);
     skyPoint(ra, dec, RADIUS, tmp);
     bp[made * 3] = tmp.x; bp[made * 3 + 1] = tmp.y; bp[made * 3 + 2] = tmp.z;
     const warm = Math.exp(-(wrapped * wrapped) / (2 * 30 * 30));
-    const k = (wide ? 0.022 : 0.034) * (0.5 + density * 0.5);
+    const k = (wide ? 0.007 : 0.012) * (0.5 + density * 0.5);
     c.setRGB(0.72 + 0.28 * warm, 0.78 + 0.1 * warm, 1.0 - 0.3 * warm);
     bc[made * 3] = c.r * k; bc[made * 3 + 1] = c.g * k; bc[made * 3 + 2] = c.b * k;
-    bs[made] = wide ? 18 : 8;
+    bs[made] = wide ? 11 : 6;
     made++;
   }
   group.add(pointCloud(bp, bc, bs, uniforms));
