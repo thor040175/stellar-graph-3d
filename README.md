@@ -8,7 +8,7 @@ A 3D graph view for [Obsidian](https://obsidian.md) that looks like a galaxy. No
 
 Time travel: watch the vault grow note by note, from the first note to today.
 
-![Time travel through a vault of 780 notes](docs/timelapse.gif)
+![Time travel through a vault of 2,600 notes](docs/timelapse.gif)
 
 The biggest hubs turn into black holes with an accretion disk and gravitational lensing. Folders appear as nebulae in their own colors.
 
@@ -17,6 +17,8 @@ The biggest hubs turn into black holes with an accretion disk and gravitational 
 Galaxy mode (expansion layout with age colors): the oldest notes sit outside in red, the freshest ones glow in the core.
 
 ![Expansion layout with age colors](docs/galaxy-mode.jpg)
+
+![The real night sky behind the galaxy, with constellation names](docs/night-sky.jpg)
 
 *All images show a fictional demo vault.*
 

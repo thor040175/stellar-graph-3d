@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
-- Real night sky as background: bright stars with their true colors, the Milky Way band, Andromeda and the Magellanic Clouds. Constellation lines can be switched on in the settings.
+- Real night sky as background: bright stars with their true colors, the Milky Way band, Andromeda and the Magellanic Clouds. Constellation lines with their names can be switched on in the settings. The Milky Way has a warm bright core and dark dust lanes.
 
 ## 1.1.0
 
