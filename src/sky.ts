@@ -58,17 +58,28 @@ const POINT_FRAG = `
   }
 `;
 
-function pointCloud(pos: Float32Array, col: Float32Array, size: Float32Array, uniforms: { uPx: { value: number } }) {
+// Dark dust: draws black with the colour's red channel as opacity.
+const DUST_FRAG = `
+  varying vec3 vColor;
+  void main() {
+    float d = length(gl_PointCoord - vec2(0.5));
+    float a = smoothstep(0.5, 0.0, d);
+    gl_FragColor = vec4(0.0, 0.0, 0.0, vColor.r * a * a);
+  }
+`;
+
+function pointCloud(pos: Float32Array, col: Float32Array, size: Float32Array, uniforms: { uPx: { value: number } }, dust = false, order = 0) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   geo.setAttribute("aColor", new THREE.BufferAttribute(col, 3));
   geo.setAttribute("aSize", new THREE.BufferAttribute(size, 1));
   const mat = new THREE.ShaderMaterial({
-    uniforms, vertexShader: POINT_VERT, fragmentShader: POINT_FRAG,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms, vertexShader: POINT_VERT, fragmentShader: dust ? DUST_FRAG : POINT_FRAG,
+    transparent: true, depthWrite: false, blending: dust ? THREE.NormalBlending : THREE.AdditiveBlending,
   });
   const pts = new THREE.Points(geo, mat);
   pts.frustumCulled = false;
+  pts.renderOrder = order;
   return pts;
 }
 
@@ -91,6 +102,7 @@ function labelSprite(text: string, ra: number, dec: number): THREE.Sprite {
   skyPoint(ra, dec, RADIUS * 0.97, sp.position);
   sp.scale.set(RADIUS * 0.095, RADIUS * 0.095 * 48 / 256, 1);
   sp.frustumCulled = false;
+  sp.renderOrder = 3;
   return sp;
 }
 
@@ -126,7 +138,42 @@ export function createSky(opts: { lines: boolean; lang: "de" | "en"; glowTex: TH
     bs[made] = wide ? 11 : 6;
     made++;
   }
-  group.add(pointCloud(bp, bc, bs, uniforms));
+  group.add(pointCloud(bp, bc, bs, uniforms, false, 0));
+
+  // Warm, dense bulge around the galactic centre in Sagittarius.
+  const coreN = 7000;
+  const cp = new Float32Array(coreN * 3), cc = new Float32Array(coreN * 3), cs = new Float32Array(coreN);
+  for (let i = 0; i < coreN; i++) {
+    const gauss = () => Math.random() + Math.random() + Math.random() - 1.5;
+    const l = gauss() * 2 * 11, b = gauss() * 2 * 4.5;
+    const [ra, dec] = galacticToEquatorial(l, b);
+    skyPoint(ra, dec, RADIUS, tmp);
+    cp[i * 3] = tmp.x; cp[i * 3 + 1] = tmp.y; cp[i * 3 + 2] = tmp.z;
+    const k = 0.012 * Math.exp(-(l * l) / (2 * 14 * 14));
+    c.setRGB(1.0, 0.82, 0.55);
+    cc[i * 3] = c.r * k; cc[i * 3 + 1] = c.g * k; cc[i * 3 + 2] = c.b * k;
+    cs[i] = 9;
+  }
+  group.add(pointCloud(cp, cc, cs, uniforms, false, 0));
+
+  // Dark dust clouds along the plane (the Great Rift) that split the band.
+  const dustN = 2600;
+  const dp = new Float32Array(dustN * 3), dc = new Float32Array(dustN * 3), ds = new Float32Array(dustN);
+  for (let i = 0; i < dustN; i++) {
+    // Mostly between Cygnus (l about 80) and Scorpius (l about 340), thinner elsewhere.
+    let l = Math.random() < 0.8 ? (Math.random() * 100 - 20) : Math.random() * 360;
+    if (l < 0) l += 360;
+    const w = Math.min(l, 360 - l);
+    const g = (Math.random() + Math.random() - 1) * 2;
+    const b = g * 2.2 + Math.sin(l * 0.4) * 1.2;
+    const [ra, dec] = galacticToEquatorial(l, b);
+    skyPoint(ra, dec, RADIUS, tmp);
+    dp[i * 3] = tmp.x; dp[i * 3 + 1] = tmp.y; dp[i * 3 + 2] = tmp.z;
+    const strength = (0.05 + 0.07 * Math.exp(-(w * w) / (2 * 45 * 45))) * (0.5 + 0.5 * Math.abs(Math.sin(l * 0.13 + i)));
+    dc[i * 3] = strength; dc[i * 3 + 1] = 0; dc[i * 3 + 2] = 0;
+    ds[i] = 14 + Math.random() * 26;
+  }
+  group.add(pointCloud(dp, dc, ds, uniforms, true, 1));
 
   // Real stars from the bright star catalogue.
   const n = SKY_STARS.length / 4;
@@ -140,7 +187,7 @@ export function createSky(opts: { lines: boolean; lang: "de" | "en"; glowTex: TH
     sc[i * 3] = c.r * bright; sc[i * 3 + 1] = c.g * bright; sc[i * 3 + 2] = c.b * bright;
     ss[i] = 2.2 + (5.2 - mag) * 0.9;
   }
-  group.add(pointCloud(sp, sc, ss, uniforms));
+  group.add(pointCloud(sp, sc, ss, uniforms, false, 2));
 
   const spriteMats: THREE.SpriteMaterial[] = [];
 
@@ -158,6 +205,7 @@ export function createSky(opts: { lines: boolean; lang: "de" | "en"; glowTex: TH
     lineGeo.setAttribute("position", new THREE.Float32BufferAttribute(seg, 3));
     const lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color: 0x6f86d0, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false }));
     lines.frustumCulled = false;
+    lines.renderOrder = 3;
     group.add(lines);
     for (const [ra, dec, de, en] of SKY_NAMES) {
       const sp = labelSprite(opts.lang === "de" ? de : en, ra / 10, dec / 10);
