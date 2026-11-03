@@ -27,7 +27,7 @@ interface Settings {
   performance: boolean; cameraReverse: boolean; startView: "default" | "expansion" | "spiral"; spinClockwise: boolean;
   darkMatter: boolean; moons: boolean; planets: boolean; rings: boolean; lens: boolean;
   sound: boolean; volume: number; autoThrottle: boolean; subClusters: boolean; showStats: boolean; denseCore: boolean;
-  realSky: boolean; skyLines: boolean;
+  realSky: boolean; skyLines: boolean; aliasTitle: boolean; searchRows: number;
 }
 const DEFAULTS: Settings = {
   language: "auto", cometCount: 260, glow: 0.35, nebula: 1, shootingStars: true, pulseDays: 7, timeSeconds: 60,
@@ -35,16 +35,16 @@ const DEFAULTS: Settings = {
   performance: false, cameraReverse: false, startView: "default", spinClockwise: true,
   darkMatter: true, moons: true, planets: true, rings: true, lens: true,
   sound: false, volume: 0.5, autoThrottle: true, subClusters: true, showStats: false, denseCore: false,
-  realSky: true, skyLines: false,
+  realSky: true, skyLines: false, aliasTitle: true, searchRows: 8,
 };
 
-interface GNode { id: string; path: string; name: string; folder: string; deg: number; mtime: number; ctime: number; x?: number; y?: number; z?: number; vx?: number; vy?: number; vz?: number; }
+interface GNode { id: string; path: string; name: string; file: string; folder: string; deg: number; mtime: number; ctime: number; x?: number; y?: number; z?: number; vx?: number; vy?: number; vz?: number; }
 interface AppWithSettings { setting?: { open?: () => void; openTabById?: (id: string) => void } }
 type SimForce = ((alpha: number) => void) & { initialize?: () => void };
 interface GLink { source: string | GNode; target: string | GNode; }
 interface Saved {
   cam?: number[]; target?: number[]; selected?: string[]; focusOn?: boolean;
-  colorMode?: "folder" | "age"; expansion?: boolean; disc?: boolean; tilt?: number; spinSpeed?: number; colors?: Record<string, string>;
+  colorMode?: "folder" | "age"; expansion?: boolean; folderGroup?: boolean; disc?: boolean; tilt?: number; spinSpeed?: number; colors?: Record<string, string>;
   pos?: Record<string, number[]>; query?: string; route?: string[]; tag?: string; sig?: string; mini?: number[];
 }
 
@@ -52,6 +52,7 @@ interface Saved {
 const STR: Record<"de" | "en", Record<string, string>> = {
   de: {
     openGraph: "3D-Graph öffnen", rotation: "Rotation", focus: "Fokus", colorFolder: "Farbe: Ordner", colorAge: "Farbe: Alter",
+    folderGroup: "Gruppen", folderGroupTip: "Zieht die Notizen sanft zu ihrem Hauptordner. Mit Expansion liegen ältere Ordner außen, frischere innen.",
     expansion: "Expansion", spiral: "Spirale", route: "Route", cinema: "Kino", photo: "Foto", video: "Video", sound: "Ton",
     reorder: "Neu ordnen", reset: "Reset", settings: "Einstellungen",
     focusTip: "Fokus: Hebt die gerade geöffnete Notiz als Zentralgestirn hervor und blendet den Rest ab. Die Kamera folgt, wenn du eine andere Notiz öffnest.",
@@ -101,6 +102,8 @@ const STR: Record<"de" | "en", Record<string, string>> = {
     sTime: "Dauer der Zeitreise (Sekunden)", sTimeD: "Wie lange ein Durchlauf von der ersten bis zur letzten Notiz dauert. Im Graphen zusätzlich per Tempo-Knopf änderbar.",
     sPulse: "Pulszeitraum (Tage)", sPulseD: "Notizen, die so kürzlich bearbeitet wurden, pulsieren.",
     sHoles: "Schwarze Löcher ab … Links", sHolesD: "Mindestzahl an Links, damit ein Hub zum schwarzen Loch wird.",
+    sSearchRows: "Suchtreffer sichtbar", sSearchRowsD: "Wie viele Treffer die Liste zeigt, bevor sie scrollt. Die Liste enthält bis zu 80 Treffer.",
+    sAliasTitle: "Alias als Titel", sAliasTitleD: "Zeigt den ersten Alias aus dem Frontmatter statt des Dateinamens. Ohne Alias gilt der Dateiname.",
     sExclude: "Ordner ausblenden", sExcludeD: "Kommagetrennt, zum Beispiel: _archive, templates",
     sPalette: "Farbpalette", sPaletteD: "Vorbelegung der Ordnerfarben. Eigene Farben per Klick auf den Punkt in der Legende.",
     pGalaxy: "Galaxie", pNebula: "Nebel (pastell)", pMono: "Eisblau (einfarbig)", pCvd: "Farbfehlsichtigkeit (Okabe-Ito)",
@@ -118,6 +121,7 @@ const STR: Record<"de" | "en", Record<string, string>> = {
   },
   en: {
     openGraph: "Open 3D graph", rotation: "Rotation", focus: "Focus", colorFolder: "Color: folder", colorAge: "Color: age",
+    folderGroup: "Groups", folderGroupTip: "Gently pulls notes toward their top-level folder. With expansion, older folders sit outside and fresher ones inside.",
     expansion: "Expansion", spiral: "Spiral", route: "Route", cinema: "Cinema", photo: "Photo", video: "Video", sound: "Sound",
     reorder: "Re-layout", reset: "Reset", settings: "Settings",
     focusTip: "Focus: highlights the note you have open as the central star and dims the rest. The camera follows when you open another note.",
@@ -167,6 +171,8 @@ const STR: Record<"de" | "en", Record<string, string>> = {
     sTime: "Time travel duration (seconds)", sTimeD: "How long one run from the first to the last note takes. Also adjustable in the graph with the speed button.",
     sPulse: "Pulse period (days)", sPulseD: "Notes edited this recently pulse.",
     sHoles: "Black holes from … links", sHolesD: "Minimum links for a hub to become a black hole.",
+    sSearchRows: "Visible search results", sSearchRowsD: "How many results the list shows before it scrolls. The list holds up to 80 results.",
+    sAliasTitle: "Alias as title", sAliasTitleD: "Shows the first frontmatter alias instead of the file name. Without an alias the file name is used.",
     sExclude: "Hide folders", sExcludeD: "Comma separated, for example: _archive, templates",
     sPalette: "Color palette", sPaletteD: "Default folder colors. Pick your own by clicking the dot in the legend.",
     pGalaxy: "Galaxy", pNebula: "Nebula (pastel)", pMono: "Ice blue (monochrome)", pCvd: "Color-blind safe (Okabe-Ito)",
@@ -237,9 +243,11 @@ class GraphSettingTab extends PluginSettingTab {
       { name: t("sLanguage"), desc: t("sLanguageD"), control: { type: "dropdown", key: "language", options: { auto: t("sLangAuto"), de: "Deutsch", en: "English" } } },
       { name: t("sStart"), desc: t("sStartD"), control: { type: "dropdown", key: "startView", options: { default: t("vDefault"), expansion: t("vExpansion"), spiral: t("vSpiral") } } },
       toggle("spinClockwise", "Spin"),
+      toggle("aliasTitle", "AliasTitle"),
       { name: t("sPalette"), desc: t("sPaletteD"), control: { type: "dropdown", key: "palette", options: { galaxy: t("pGalaxy"), nebula: t("pNebula"), mono: t("pMono"), cvd: t("pCvd") } } },
       { name: t("sAge"), desc: t("sAgeD"), control: { type: "dropdown", key: "ageBasis", options: { mtime: t("aMtime"), ctime: t("aCtime") } } },
       { name: t("sExclude"), desc: t("sExcludeD"), control: { type: "text", key: "excludeFolders", placeholder: "_archive, templates" } },
+      slider("searchRows", "SearchRows", 4, 20, 1),
       slider("pulseDays", "Pulse", 1, 60, 1),
       slider("timeSeconds", "Time", 10, 300, 5),
       slider("glow", "Glow", 0, 1.5, 0.05),
@@ -412,8 +420,16 @@ class GraphView extends ItemView {
     const unresolved = this.app.metadataCache.unresolvedLinks;
     const excluded = S.excludeFolders.split(",").map((x) => x.trim().replace(/^\/+|\/+$/g, "")).filter(Boolean);
     const files = this.app.vault.getMarkdownFiles().filter((f) => !excluded.some((e) => f.path.startsWith(e + "/") || f.path === e + ".md"));
+    // Titel: erster Alias aus dem Frontmatter, sonst der Dateiname
+    const titleOf = (f: TFile): string => {
+      if (!S.aliasTitle) return f.basename;
+      const fm = this.app.metadataCache.getFileCache(f)?.frontmatter as Record<string, unknown> | undefined;
+      const raw = fm?.aliases ?? fm?.alias;
+      const first = Array.isArray(raw) ? raw[0] : raw;
+      return typeof first === "string" && first.trim() ? first.trim() : f.basename;
+    };
     const nodes: GNode[] = files.map((f) => ({
-      id: f.path, path: f.path, name: f.basename,
+      id: f.path, path: f.path, name: titleOf(f), file: f.basename,
       folder: f.path.includes("/") ? f.path.split("/")[0] : "(root)",
       deg: 0, mtime: f.stat.mtime, ctime: f.stat.ctime || f.stat.mtime,
     }));
@@ -642,8 +658,16 @@ class GraphView extends ItemView {
     scene.add(ringGroup);
 
     // ---- Layout ----
+    let folderGroup = !!st.folderGroup;
+    // Mit Gruppen halten Querlinks zwischen Ordnern nur schwach, sonst ziehen Knotenpunkte wie Nøkk alles in die Mitte
+    const linkForce = forceLink<GNode, GLink>(links).id((d) => d.id).distance(34);
+    const applyLinkStrength = () => (linkForce as unknown as { strength: (f: (l: GLink) => number) => void }).strength((l: GLink) => {
+      const a = l.source as GNode, b = l.target as GNode;
+      return folderGroup && typeof a === "object" && typeof b === "object" && a.folder !== b.folder ? 0.02 : 0.4;
+    });
+    applyLinkStrength();
     const sim = forceSimulation(nodes, 3)
-      .force("link", forceLink<GNode, GLink>(links).id((d) => d.id).distance(34).strength(0.4))
+      .force("link", linkForce)
       .force("charge", forceManyBody().strength(-140))
       .force("center", forceCenter(0, 0, 0))
       .alphaDecay(0.02);
@@ -663,7 +687,7 @@ class GraphView extends ItemView {
     const ageR = new Float32Array(N);
     [...nodes.keys()].sort((a, b) => ageOf(nodes[a]) - ageOf(nodes[b])).forEach((i, r) => { ageR[i] = shell(1 - r / Math.max(1, N - 1)); });
     const ageForce: SimForce = (alpha: number) => {
-      if (!expansion) return;
+      if (!expansion || folderGroup) return; // mit Gruppen altern die Ordner-Anker statt der Einzelsterne
       nodes.forEach((n, i) => {
         if (isOrphan[i]) return;
         const r = Math.hypot(n.x ?? 0, n.y ?? 0, n.z ?? 0) || 1;
@@ -694,6 +718,27 @@ class GraphView extends ItemView {
     };
     clusterForce.initialize = () => {};
     sim.force("cluster", clusterForce);
+    // Hauptordner als Wolken: jeder Ordner hat einen Anker auf einer Kugel (Fibonacci-Verteilung).
+    // Mit Expansion liegt der Anker umso weiter außen, je älter der Ordner im Mittel ist.
+    const folderIdx = new Map<string, number[]>();
+    nodes.forEach((n, i) => { if (!isOrphan[i]) (folderIdx.get(n.folder) ?? folderIdx.set(n.folder, []).get(n.folder)!).push(i); });
+    const folderList = [...folderIdx.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    const anchors = folderList.map(([, ids], k) => {
+      const y = 1 - (2 * (k + 0.5)) / folderList.length, rr = Math.sqrt(Math.max(0, 1 - y * y)), th = k * 2.399963;
+      return { ids, dx: Math.cos(th) * rr, dy: y, dz: Math.sin(th) * rr, age: ids.reduce((s, i) => s + ageR[i], 0) / ids.length };
+    });
+    const folderForce: SimForce = (alpha: number) => {
+      if (!folderGroup) return;
+      anchors.forEach((a) => {
+        const R = expansion ? 0.9 * a.age : 100, tx = a.dx * R, ty = a.dy * R, tz = a.dz * R;
+        a.ids.forEach((i) => {
+          const n = nodes[i];
+          n.vx = (n.vx ?? 0) + (tx - (n.x ?? 0)) * 0.6 * alpha; n.vy = (n.vy ?? 0) + (ty - (n.y ?? 0)) * 0.6 * alpha; n.vz = (n.vz ?? 0) + (tz - (n.z ?? 0)) * 0.6 * alpha;
+        });
+      });
+    };
+    folderForce.initialize = () => {};
+    sim.force("folders", folderForce);
 
     const linkS = links.map((l) => idx.get((l.source as GNode).id)!);
     const linkT = links.map((l) => idx.get((l.target as GNode).id)!);
@@ -947,6 +992,13 @@ class GraphView extends ItemView {
       sim.alpha(1).restart();
     });
     expBtn.toggleClass("active", expansion);
+    const grpBtn = mkBtn(t("folderGroup"), () => {
+      folderGroup = !folderGroup; grpBtn.toggleClass("active", folderGroup);
+      applyLinkStrength();
+      sim.alpha(1).restart();
+    });
+    grpBtn.title = t("folderGroupTip");
+    grpBtn.toggleClass("active", folderGroup);
     const discBtn = mkBtn(t("spiral"), () => {
       disc = !disc; discBtn.toggleClass("active", disc);
       flyTo(new THREE.Vector3(0, 0, 320), new THREE.Vector3(0, 0, 0), 2.2);
@@ -1083,9 +1135,10 @@ class GraphView extends ItemView {
         });
         return;
       }
-      const hits = nodes.filter((n) => n.name.toLowerCase().includes(q));
+      const hits = nodes.filter((n) => n.name.toLowerCase().includes(q) || n.file.toLowerCase().includes(q));
       hits.slice(0, 80).forEach((n) => searchHits.add(n.id));
-      hits.slice(0, 8).forEach((n) => {
+      sList.style.setProperty("--n3d-rows", String(S.searchRows));
+      hits.slice(0, 80).forEach((n) => {
         const it = sList.createDiv({ cls: "n3d-result", text: n.name });
         const dot = it.createSpan({ cls: "dot" }); dot.style.background = "#" + colorOf(n.folder).getHexString();
         it.prepend(dot);
@@ -1098,7 +1151,7 @@ class GraphView extends ItemView {
       const q = sIn.value.trim().toLowerCase();
       if (e.key === "Enter" && q) {
         if (q.startsWith("#")) { const tg = [...tagIndex.keys()].find((x) => x.toLowerCase().includes(q)); if (tg) { setTag(tg); sIn.value = ""; sList.empty(); } }
-        else { const n = nodes.find((x) => x.name.toLowerCase().includes(q)); if (n) goTo(n); }
+        else { const n = nodes.find((x) => x.name.toLowerCase().includes(q) || x.file.toLowerCase().includes(q)); if (n) goTo(n); }
       }
       if (e.key === "Escape") { sIn.value = ""; doSearch(); }
     };
@@ -1345,7 +1398,7 @@ class GraphView extends ItemView {
       nodes.forEach((n) => { pos[n.id] = [Math.round((n.x ?? 0) * 100) / 100, Math.round((n.y ?? 0) * 100) / 100, Math.round((n.z ?? 0) * 100) / 100]; });
       this.state = {
         cam: camera.position.toArray(), target: controls.target.toArray(),
-        selected: [...selected], focusOn, colorMode, expansion, disc, colors: custom, tilt: tiltDeg, spinSpeed, pos,
+        selected: [...selected], focusOn, colorMode, expansion, folderGroup, disc, colors: custom, tilt: tiltDeg, spinSpeed, pos,
         query: sIn.value, route: lastRoute ?? undefined, tag: activeTag ?? undefined, sig: layoutSig, mini: [miniYaw, miniPitch],
       };
       try { this.app.saveLocalStorage(this.storeKey(), this.state); } catch { /* egal */ }

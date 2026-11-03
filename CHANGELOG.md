@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- Groups button: gently pulls the notes toward their top-level folder, so each folder forms its own cloud. Links between different folders hold only loosely while it is on. Together with Expansion, older folders sit further out and fresher ones further in. The state is remembered with the view.
+- Notes can show their first frontmatter alias instead of the file name (new setting "Alias as title", on by default). Without an alias the file name is used. Search matches both.
+- The search list now scrolls and holds up to 80 results. A new setting sets how many rows are visible before it scrolls.
+
 ## 1.2.0
 
 - Real night sky as background: bright stars with their true colors, the Milky Way band, Andromeda and the Magellanic Clouds. Constellation lines with their names can be switched on in the settings. The Milky Way has a warm bright core and dark dust lanes.

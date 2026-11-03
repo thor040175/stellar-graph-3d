@@ -19,7 +19,7 @@
 .n3d-ui button.active{background:rgba(90,110,220,.7);border-color:rgba(160,180,255,.6)}
 .n3d-search{position:absolute;left:12px;top:12px;width:210px}
 .n3d-search input{width:100%;background:rgba(10,12,24,.6);color:#e4e8ff;border:1px solid rgba(255,255,255,.12);border-radius:6px;padding:5px 9px;font-size:12px}
-.n3d-results{margin-top:4px;background:rgba(10,12,24,.8);border-radius:6px;backdrop-filter:blur(6px);overflow:hidden}
+.n3d-results{margin-top:4px;background:rgba(10,12,24,.8);border-radius:6px;backdrop-filter:blur(6px);overflow-x:hidden;overflow-y:auto;max-height:calc(var(--n3d-rows,8) * 25px);scrollbar-width:thin}
 .n3d-result{padding:4px 9px;font-size:12px;color:#cfd6ff;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .n3d-result:hover{background:rgba(120,140,255,.22)}
 .n3d-result .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px}
