@@ -53,12 +53,20 @@ Click a button's tooltip or press `?` in the graph for a quick guide.
 
 ## Installation
 
-Not yet in the community plugin list. Manual installation:
+Stellar Graph 3D is available in Obsidian's community plugin list ([plugin page](https://community.obsidian.md/plugins/stellar-graph)):
 
-1. Download `main.js`, `manifest.json` and `styles.css` from the latest release.
+1. Open *Settings → Community plugins* and turn off *Restricted mode* if it is still on.
+2. Click **Browse**, search for **Stellar Graph** and click **Install**.
+3. Click **Enable**.
+4. Open the graph from the ribbon icon or the command **Open 3D graph**.
+
+Updates arrive through Obsidian's normal plugin updates.
+
+### Manual installation
+
+1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/thor040175/stellar-graph-3d/releases/latest).
 2. Put them in `<your vault>/.obsidian/plugins/stellar-graph/`.
 3. Reload Obsidian and enable **Stellar Graph 3D** under *Settings → Community plugins*.
-4. Open the graph from the ribbon icon or the command **Open 3D graph**.
 
 Desktop only (it needs WebGL).
 
