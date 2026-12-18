@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0
 
 - New setting "Folder depth" (default 1 = previous behavior). It sets which folder level drives folder colors, the legend, the nebulae and the Groups force. With depth 2, notes are grouped by their second-level folder, which helps vaults whose top level holds only a few container folders. Subfolder star clusters start below the chosen depth. (#1)
 
