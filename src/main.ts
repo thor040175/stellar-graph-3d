@@ -426,9 +426,9 @@ class GraphView extends ItemView {
     // Titel: erster Alias aus dem Frontmatter, sonst der Dateiname
     const titleOf = (f: TFile): string => {
       if (!S.aliasTitle) return f.basename;
-      const fm = this.app.metadataCache.getFileCache(f)?.frontmatter as Record<string, unknown> | undefined;
+      const fm: Record<string, unknown> | undefined = this.app.metadataCache.getFileCache(f)?.frontmatter;
       const raw = fm?.aliases ?? fm?.alias;
-      const first = Array.isArray(raw) ? raw[0] : raw;
+      const first: unknown = Array.isArray(raw) ? (raw as unknown[])[0] : raw;
       return typeof first === "string" && first.trim() ? first.trim() : f.basename;
     };
     const depth = Math.max(1, Math.round(S.folderDepth || 1));
