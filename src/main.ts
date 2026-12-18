@@ -27,7 +27,7 @@ interface Settings {
   performance: boolean; cameraReverse: boolean; startView: "default" | "expansion" | "spiral"; spinClockwise: boolean;
   darkMatter: boolean; moons: boolean; planets: boolean; rings: boolean; lens: boolean;
   sound: boolean; volume: number; autoThrottle: boolean; subClusters: boolean; showStats: boolean; denseCore: boolean;
-  realSky: boolean; skyLines: boolean; aliasTitle: boolean; searchRows: number;
+  realSky: boolean; skyLines: boolean; aliasTitle: boolean; searchRows: number; folderDepth: number;
 }
 const DEFAULTS: Settings = {
   language: "auto", cometCount: 260, glow: 0.35, nebula: 1, shootingStars: true, pulseDays: 7, timeSeconds: 60,
@@ -35,7 +35,7 @@ const DEFAULTS: Settings = {
   performance: false, cameraReverse: false, startView: "default", spinClockwise: true,
   darkMatter: true, moons: true, planets: true, rings: true, lens: true,
   sound: false, volume: 0.5, autoThrottle: true, subClusters: true, showStats: false, denseCore: false,
-  realSky: true, skyLines: false, aliasTitle: true, searchRows: 8,
+  realSky: true, skyLines: false, aliasTitle: true, searchRows: 8, folderDepth: 1,
 };
 
 interface GNode { id: string; path: string; name: string; file: string; folder: string; deg: number; mtime: number; ctime: number; x?: number; y?: number; z?: number; vx?: number; vy?: number; vz?: number; }
@@ -52,7 +52,7 @@ interface Saved {
 const STR: Record<"de" | "en", Record<string, string>> = {
   de: {
     openGraph: "3D-Graph öffnen", rotation: "Rotation", focus: "Fokus", colorFolder: "Farbe: Ordner", colorAge: "Farbe: Alter",
-    folderGroup: "Gruppen", folderGroupTip: "Zieht die Notizen sanft zu ihrem Hauptordner. Mit Expansion liegen ältere Ordner außen, frischere innen.",
+    folderGroup: "Gruppen", folderGroupTip: "Zieht die Notizen sanft zu ihrem Ordner (siehe „Ordnertiefe“ in den Einstellungen). Mit Expansion liegen ältere Ordner außen, frischere innen.",
     expansion: "Expansion", spiral: "Spirale", route: "Route", cinema: "Kino", photo: "Foto", video: "Video", sound: "Ton",
     reorder: "Neu ordnen", reset: "Reset", settings: "Einstellungen",
     focusTip: "Fokus: Hebt die gerade geöffnete Notiz als Zentralgestirn hervor und blendet den Rest ab. Die Kamera folgt, wenn du eine andere Notiz öffnest.",
@@ -104,6 +104,7 @@ const STR: Record<"de" | "en", Record<string, string>> = {
     sHoles: "Schwarze Löcher ab … Links", sHolesD: "Mindestzahl an Links, damit ein Hub zum schwarzen Loch wird.",
     sSearchRows: "Suchtreffer sichtbar", sSearchRowsD: "Wie viele Treffer die Liste zeigt, bevor sie scrollt. Die Liste enthält bis zu 80 Treffer.",
     sAliasTitle: "Alias als Titel", sAliasTitleD: "Zeigt den ersten Alias aus dem Frontmatter statt des Dateinamens. Ohne Alias gilt der Dateiname.",
+    sDepth: "Ordnertiefe", sDepthD: "Welche Ordnerebene Farben, Legende, Nebel und Gruppen bestimmt. 1 = Hauptordner, 2 = deren Unterordner usw.",
     sExclude: "Ordner ausblenden", sExcludeD: "Kommagetrennt, zum Beispiel: _archive, templates",
     sPalette: "Farbpalette", sPaletteD: "Vorbelegung der Ordnerfarben. Eigene Farben per Klick auf den Punkt in der Legende.",
     pGalaxy: "Galaxie", pNebula: "Nebel (pastell)", pMono: "Eisblau (einfarbig)", pCvd: "Farbfehlsichtigkeit (Okabe-Ito)",
@@ -121,7 +122,7 @@ const STR: Record<"de" | "en", Record<string, string>> = {
   },
   en: {
     openGraph: "Open 3D graph", rotation: "Rotation", focus: "Focus", colorFolder: "Color: folder", colorAge: "Color: age",
-    folderGroup: "Groups", folderGroupTip: "Gently pulls notes toward their top-level folder. With expansion, older folders sit outside and fresher ones inside.",
+    folderGroup: "Groups", folderGroupTip: "Gently pulls notes toward their folder (see “Folder depth” in the settings). With expansion, older folders sit outside and fresher ones inside.",
     expansion: "Expansion", spiral: "Spiral", route: "Route", cinema: "Cinema", photo: "Photo", video: "Video", sound: "Sound",
     reorder: "Re-layout", reset: "Reset", settings: "Settings",
     focusTip: "Focus: highlights the note you have open as the central star and dims the rest. The camera follows when you open another note.",
@@ -173,6 +174,7 @@ const STR: Record<"de" | "en", Record<string, string>> = {
     sHoles: "Black holes from … links", sHolesD: "Minimum links for a hub to become a black hole.",
     sSearchRows: "Visible search results", sSearchRowsD: "How many results the list shows before it scrolls. The list holds up to 80 results.",
     sAliasTitle: "Alias as title", sAliasTitleD: "Shows the first frontmatter alias instead of the file name. Without an alias the file name is used.",
+    sDepth: "Folder depth", sDepthD: "Which folder level drives colors, legend, nebulae and groups. 1 = top-level folders, 2 = their subfolders, and so on.",
     sExclude: "Hide folders", sExcludeD: "Comma separated, for example: _archive, templates",
     sPalette: "Color palette", sPaletteD: "Default folder colors. Pick your own by clicking the dot in the legend.",
     pGalaxy: "Galaxy", pNebula: "Nebula (pastel)", pMono: "Ice blue (monochrome)", pCvd: "Color-blind safe (Okabe-Ito)",
@@ -247,6 +249,7 @@ class GraphSettingTab extends PluginSettingTab {
       { name: t("sPalette"), desc: t("sPaletteD"), control: { type: "dropdown", key: "palette", options: { galaxy: t("pGalaxy"), nebula: t("pNebula"), mono: t("pMono"), cvd: t("pCvd") } } },
       { name: t("sAge"), desc: t("sAgeD"), control: { type: "dropdown", key: "ageBasis", options: { mtime: t("aMtime"), ctime: t("aCtime") } } },
       { name: t("sExclude"), desc: t("sExcludeD"), control: { type: "text", key: "excludeFolders", placeholder: "_archive, templates" } },
+      slider("folderDepth", "Depth", 1, 5, 1),
       slider("searchRows", "SearchRows", 4, 20, 1),
       slider("pulseDays", "Pulse", 1, 60, 1),
       slider("timeSeconds", "Time", 10, 300, 5),
@@ -428,9 +431,10 @@ class GraphView extends ItemView {
       const first = Array.isArray(raw) ? raw[0] : raw;
       return typeof first === "string" && first.trim() ? first.trim() : f.basename;
     };
+    const depth = Math.max(1, Math.round(S.folderDepth || 1));
     const nodes: GNode[] = files.map((f) => ({
       id: f.path, path: f.path, name: titleOf(f), file: f.basename,
-      folder: f.path.includes("/") ? f.path.split("/")[0] : "(root)",
+      folder: f.path.includes("/") ? f.path.split("/").slice(0, -1).slice(0, depth).join("/") : "(root)",
       deg: 0, mtime: f.stat.mtime, ctime: f.stat.ctime || f.stat.mtime,
     }));
     const N = nodes.length;
@@ -697,11 +701,11 @@ class GraphView extends ItemView {
     };
     ageForce.initialize = () => {};
     sim.force("age", ageForce);
-    // Unterordner als Sternhaufen: Notizen im selben Unterordner (ab Ebene 2) werden zu ihrem Schwerpunkt gezogen
+    // Unterordner als Sternhaufen: Notizen im selben Unterordner (unterhalb der eingestellten Ordnertiefe) werden zu ihrem Schwerpunkt gezogen
     const groups = new Map<string, number[]>();
     nodes.forEach((n, i) => {
       const parts = n.path.split("/");
-      if (parts.length >= 3 && !isOrphan[i]) { const key = parts.slice(0, -1).join("/"); (groups.get(key) ?? groups.set(key, []).get(key)!).push(i); }
+      if (parts.length >= depth + 2 && !isOrphan[i]) { const key = parts.slice(0, -1).join("/"); (groups.get(key) ?? groups.set(key, []).get(key)!).push(i); }
     });
     const clusterGroups = [...groups.values()].filter((g) => g.length >= 3);
     const clusterForce: SimForce = (alpha: number) => {
