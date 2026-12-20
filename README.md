@@ -83,6 +83,16 @@ The ⚙ button in the graph uses an internal Obsidian function to open the setti
 
 Language, start view, spin direction, color palette (including a color-blind safe one), folder colors (with import from the core graph's `path:` color groups), age measure, hidden folders, pulse period, glow, nebula opacity, comet count, black hole threshold, time travel duration, and switches for the extra effects, performance mode, automatic throttling, a dense bright core for expansion layout and sound. The ⚙ button in the graph opens them directly.
 
+### Folder colors
+
+Each folder's color comes from the first of these that has one:
+
+1. **A color picked in the legend** (click the dot next to a folder). It is saved with the view on this device only.
+2. **The "Folder colors" setting**: one line per folder, e.g. `Projects = #ff8800`. An entry also covers its subfolders, the most specific one wins. It is stored in `data.json` and syncs with your vault. *Import colors from Obsidian's graph* fills it from the core graph's color groups that use a `path:` query.
+3. **The color palette**, for every folder without a color from 1 or 2.
+
+> **Setting doesn't seem to apply?** A color picked earlier in the legend wins over the setting. Click **Reset colors** at the top of the legend to drop those picks, then the colors from the settings show.
+
 ## Performance
 
 Everything runs locally in your vault. Vaults with a few thousand notes run smoothly on a desktop GPU (a fictional test vault with about 2,600 notes stayed above 60 frames per second, one with about 4,800 notes above 35). On slower machines turn on *Performance mode*, or leave *Throttle effects automatically* on: the plugin lowers its effects when the frame rate stays low. *Show frame rate* in the settings displays the current numbers.

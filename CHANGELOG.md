@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The "Folder colors" setting now explains that colors picked in the legend take precedence, and how to reset them. README has a new "Folder colors" section on the order of precedence.
+
 ## 1.5.0
 
 - New setting "Folder colors": one line per folder (`Projects = #ff8800`), stored in the plugin's `data.json`, so colors sync with your vault and can be set up in advance. An entry also covers its subfolders, the most specific one wins. Colors picked in the legend still take precedence, and the palette fills in the rest.
