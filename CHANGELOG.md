@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0
+
+- The layout now runs in a background worker. Large vaults no longer stall the graph while the stars settle: camera, hover and effects stay smooth from the first second, and the layout keeps settling at full speed even when the frame rate is low. If the worker cannot start, the layout runs as before.
+- Keyboard flight: W A S D to move, Q and E for down and up, Shift for triple speed. F flies to the selected note, R returns to the overview. Keys only act while the graph tab is active and no text field has focus.
+- Search syntax: `path:Daily/`, `file:Index`, `-` to exclude (`-path:Archive`), `"exact phrase"`, several terms must all match. The search shows the number of matches, and **Matches only** hides everything else.
+- Legend switches to hide orphan notes and dark matter (links to notes that do not exist yet).
+
 ## 1.5.1
 
 - The "Folder colors" setting now explains that colors picked in the legend take precedence, and how to reset them. README has a new "Folder colors" section on the order of precedence.
