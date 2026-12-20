@@ -28,6 +28,7 @@ interface Settings {
   darkMatter: boolean; moons: boolean; planets: boolean; rings: boolean; lens: boolean;
   sound: boolean; volume: number; autoThrottle: boolean; subClusters: boolean; showStats: boolean; denseCore: boolean;
   realSky: boolean; skyLines: boolean; aliasTitle: boolean; searchRows: number; folderDepth: number;
+  folderColors: string;
 }
 const DEFAULTS: Settings = {
   language: "auto", cometCount: 260, glow: 0.35, nebula: 1, shootingStars: true, pulseDays: 7, timeSeconds: 60,
@@ -36,6 +37,7 @@ const DEFAULTS: Settings = {
   darkMatter: true, moons: true, planets: true, rings: true, lens: true,
   sound: false, volume: 0.5, autoThrottle: true, subClusters: true, showStats: false, denseCore: false,
   realSky: true, skyLines: false, aliasTitle: true, searchRows: 8, folderDepth: 1,
+  folderColors: "",
 };
 
 interface GNode { id: string; path: string; name: string; file: string; folder: string; deg: number; mtime: number; ctime: number; x?: number; y?: number; z?: number; vx?: number; vy?: number; vz?: number; }
@@ -107,6 +109,9 @@ const STR: Record<"de" | "en", Record<string, string>> = {
     sDepth: "Ordnertiefe", sDepthD: "Welche Ordnerebene Farben, Legende, Nebel und Gruppen bestimmt. 1 = Hauptordner, 2 = deren Unterordner usw.",
     sExclude: "Ordner ausblenden", sExcludeD: "Kommagetrennt, zum Beispiel: _archive, templates",
     sPalette: "Farbpalette", sPaletteD: "Vorbelegung der Ordnerfarben. Eigene Farben per Klick auf den Punkt in der Legende.",
+    sFolderColors: "Ordnerfarben", sFolderColorsD: "Eine Zeile pro Ordner: Ordner = #rrggbb. Gilt auch für Unterordner und geht vor der Palette; Farben aus der Legende gehen vor.",
+    sImportColors: "Farben aus dem Obsidian-Graphen übernehmen", sImportColorsD: "Liest die Farbgruppen des normalen Graphen mit „path:“-Abfrage ein und trägt sie oben ein.",
+    importDone: "{0} Ordnerfarben aus dem Obsidian-Graphen übernommen.", importNone: "Keine Farbgruppen mit „path:“-Abfrage im Obsidian-Graphen gefunden.",
     pGalaxy: "Galaxie", pNebula: "Nebel (pastell)", pMono: "Eisblau (einfarbig)", pCvd: "Farbfehlsichtigkeit (Okabe-Ito)",
     sAge: "Maß für das Alter", sAgeD: "Bestimmt Alters-Farben und Expansion.", aMtime: "Letzte Änderung", aCtime: "Erstellt",
     sPerf: "Performance-Modus", sPerfD: "Weniger Effekte für große Vaults oder schwache Rechner.",
@@ -177,6 +182,9 @@ const STR: Record<"de" | "en", Record<string, string>> = {
     sDepth: "Folder depth", sDepthD: "Which folder level drives colors, legend, nebulae and groups. 1 = top-level folders, 2 = their subfolders, and so on.",
     sExclude: "Hide folders", sExcludeD: "Comma separated, for example: _archive, templates",
     sPalette: "Color palette", sPaletteD: "Default folder colors. Pick your own by clicking the dot in the legend.",
+    sFolderColors: "Folder colors", sFolderColorsD: "One line per folder: folder = #rrggbb. Also applies to subfolders and wins over the palette; colors picked in the legend win over it.",
+    sImportColors: "Import colors from Obsidian's graph", sImportColorsD: "Reads the core graph's color groups that use a “path:” query and adds them above.",
+    importDone: "Imported {0} folder colors from Obsidian's graph.", importNone: "No color groups with a “path:” query found in Obsidian's graph.",
     pGalaxy: "Galaxy", pNebula: "Nebula (pastel)", pMono: "Ice blue (monochrome)", pCvd: "Color-blind safe (Okabe-Ito)",
     sAge: "Measure of age", sAgeD: "Drives age colors and expansion.", aMtime: "Last modified", aCtime: "Created",
     sPerf: "Performance mode", sPerfD: "Fewer effects for large vaults or slow machines.",
@@ -195,6 +203,36 @@ const resolveLang = (s: Settings): "de" | "en" => (s.language === "auto" ? (Stri
 const makeT = (lang: "de" | "en") => (key: string, ...args: (string | number)[]) =>
   (STR[lang][key] ?? key).replace(/\{(\d)\}/g, (_, n) => String(args[+n] ?? ""));
 
+const HEX = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i;
+const cleanFolder = (f: string) => f.trim().replace(/^["']|["']$/g, "").replace(/^\/+|\/+$/g, "");
+const normHex = (c: string) => {
+  const m = HEX.exec(c.trim());
+  if (!m) return null;
+  const h = m[1].length === 3 ? m[1].split("").map((x) => x + x).join("") : m[1];
+  return "#" + h.toLowerCase();
+};
+/** "Ordner = #rrggbb" je Zeile → Map. Kaputte Zeilen werden übersprungen. */
+const parseFolderColors = (text: string) => {
+  const map = new Map<string, string>();
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^(.+?)\s*[=:]\s*(#?[0-9a-f]{3,6})\s*$/i.exec(line.trim());
+    if (!m || m[1].startsWith("#")) continue;
+    const f = cleanFolder(m[1]), c = normHex(m[2]);
+    if (f && c && !map.has(f)) map.set(f, c);
+  }
+  return map;
+};
+/** Farbe für einen Ordner: genauester Eintrag gewinnt, sonst der nächste übergeordnete. */
+const seededColor = (map: Map<string, string>, folder: string) => {
+  const parts = folder.split("/");
+  for (let k = parts.length; k > 0; k--) {
+    const c = map.get(parts.slice(0, k).join("/"));
+    if (c) return c;
+  }
+  return undefined;
+};
+interface CoreColorGroup { query?: string; color?: { rgb?: number } }
+
 export default class StellarGraph3D extends Plugin {
   settings: Settings = { ...DEFAULTS };
   private refreshTimer = 0;
@@ -210,6 +248,33 @@ export default class StellarGraph3D extends Plugin {
     const leaf = this.app.workspace.getLeaf("tab");
     await leaf.setViewState({ type: VIEW_TYPE, active: true });
     await this.app.workspace.revealLeaf(leaf);
+  }
+  /** Übernimmt Farbgruppen mit path:-Abfrage aus .obsidian/graph.json. Liefert die Zahl neuer/geänderter Einträge. */
+  async importCoreColors(): Promise<number> {
+    const file = normalizePath(`${this.app.vault.configDir}/graph.json`);
+    let groups: CoreColorGroup[] = [];
+    try {
+      const raw = JSON.parse(await this.app.vault.adapter.read(file)) as { colorGroups?: CoreColorGroup[] };
+      groups = Array.isArray(raw.colorGroups) ? raw.colorGroups : [];
+    } catch { return 0; }
+    const map = parseFolderColors(this.settings.folderColors);
+    const seen = new Set<string>();
+    let n = 0;
+    for (const g of groups) {
+      const m = /^path:\s*("[^"]+"|\S+)$/i.exec((g.query ?? "").trim());
+      const rgb = g.color?.rgb;
+      if (!m || typeof rgb !== "number") continue;
+      const f = cleanFolder(m[1]);
+      if (!f || seen.has(f)) continue; // wie im Obsidian-Graphen: die erste Gruppe gewinnt
+      seen.add(f);
+      const c = "#" + (rgb & 0xffffff).toString(16).padStart(6, "0");
+      if (map.get(f) !== c) { map.set(f, c); n++; }
+    }
+    if (n) {
+      this.settings.folderColors = [...map].map(([f, c]) => `${f} = ${c}`).join("\n");
+      await this.persist();
+    }
+    return n;
   }
   async persist() {
     await this.saveData(this.settings);
@@ -247,6 +312,16 @@ class GraphSettingTab extends PluginSettingTab {
       toggle("spinClockwise", "Spin"),
       toggle("aliasTitle", "AliasTitle"),
       { name: t("sPalette"), desc: t("sPaletteD"), control: { type: "dropdown", key: "palette", options: { galaxy: t("pGalaxy"), nebula: t("pNebula"), mono: t("pMono"), cvd: t("pCvd") } } },
+      { name: t("sFolderColors"), desc: t("sFolderColorsD"), control: { type: "textarea", key: "folderColors", rows: 4, placeholder: "Projects = #ff8800\nAreas/Health = #4caf50" } },
+      {
+        name: t("sImportColors"), desc: t("sImportColorsD"),
+        action: () => {
+          void this.plugin.importCoreColors().then((n) => {
+            new Notice(n ? t("importDone", n) : t("importNone"));
+            if (n) this.update();
+          });
+        },
+      },
       { name: t("sAge"), desc: t("sAgeD"), control: { type: "dropdown", key: "ageBasis", options: { mtime: t("aMtime"), ctime: t("aCtime") } } },
       { name: t("sExclude"), desc: t("sExcludeD"), control: { type: "text", key: "excludeFolders", placeholder: "_archive, templates" } },
       slider("folderDepth", "Depth", 1, 5, 1),
@@ -471,7 +546,8 @@ class GraphView extends ItemView {
     const folders = [...new Set(nodes.map((n) => n.folder))].sort();
     const palette = PALETTES[S.palette] ?? PALETTES.galaxy;
     const custom: Record<string, string> = { ...(st.colors ?? {}) };
-    const colorOf = (f: string) => new THREE.Color(custom[f] ?? palette[folders.indexOf(f) % palette.length]);
+    const seeded = parseFolderColors(S.folderColors);
+    const colorOf = (f: string) => new THREE.Color(custom[f] ?? seededColor(seeded, f) ?? palette[folders.indexOf(f) % palette.length]);
     const baseCols = nodes.map((n) => colorOf(n.folder));
     const orphans = nodes.filter((n) => n.deg === 0);
     const isOrphan = nodes.map((n) => n.deg === 0);

@@ -33,6 +33,7 @@ Galaxy mode (expansion layout with age colors): the oldest notes sit outside in 
 **Navigation**
 - Search with fly-to, focus mode, hover cards with a preview, minimap
 - Clickable legend: filter folders, pick your own folder colors
+- Folder colors from the settings (`Projects = #ff8800`), or imported from the color groups of Obsidian's own graph
 - Route: shortest link path between two notes
 - Constellations: type `#tag` in the search to draw a tag as a constellation
 - Cinema mode: an automatic camera tour without any controls
@@ -80,7 +81,7 @@ The ⚙ button in the graph uses an internal Obsidian function to open the setti
 
 ## Settings
 
-Language, start view, spin direction, color palette (including a color-blind safe one), age measure, hidden folders, pulse period, glow, nebula opacity, comet count, black hole threshold, time travel duration, and switches for the extra effects, performance mode, automatic throttling, a dense bright core for expansion layout and sound. The ⚙ button in the graph opens them directly.
+Language, start view, spin direction, color palette (including a color-blind safe one), folder colors (with import from the core graph's `path:` color groups), age measure, hidden folders, pulse period, glow, nebula opacity, comet count, black hole threshold, time travel duration, and switches for the extra effects, performance mode, automatic throttling, a dense bright core for expansion layout and sound. The ⚙ button in the graph opens them directly.
 
 ## Performance
 
