@@ -1,17 +1,20 @@
 // Web Worker: runs the force layout off the main thread and sends the positions back.
 // Two position buffers travel back and forth (transferred, not copied): the worker only
 // sends when it holds one, so a slow main thread never piles up messages.
+// Timers go through the worker scope: a worker has no window, and bare setTimeout trips the store's popout check.
 import { createLayout, type Layout, type LayoutMsg } from "./layout";
 
 interface WorkerScope {
   onmessage: ((e: MessageEvent<LayoutMsg>) => void) | null;
   postMessage(msg: unknown, transfer: Transferable[]): void;
+  setTimeout(fn: () => void, ms: number): number;
+  clearTimeout(id: number): void;
 }
 const scope = self as unknown as WorkerScope;
 
 let layout: Layout | null = null;
 const spare: Float32Array[] = [];
-let timer: ReturnType<typeof setTimeout> | null = null;
+let timer: number | null = null;
 let dirty = false;
 // One tick per frame like the old in-thread layout, so the stars settle at the same pace
 const FRAME_MS = 16;
@@ -31,9 +34,9 @@ const loop = () => {
   const t0 = performance.now();
   if (layout.running()) { layout.tick(); dirty = true; }
   send();
-  if (layout.running() || dirty) timer = setTimeout(loop, Math.max(0, FRAME_MS - (performance.now() - t0)));
+  if (layout.running() || dirty) timer = scope.setTimeout(loop, Math.max(0, FRAME_MS - (performance.now() - t0)));
 };
-const wake = () => { if (timer === null) timer = setTimeout(loop, 0); };
+const wake = () => { if (timer === null) timer = scope.setTimeout(loop, 0); };
 
 scope.onmessage = (e) => {
   const m = e.data;
@@ -53,7 +56,7 @@ scope.onmessage = (e) => {
     layout?.reheat(m.alpha); wake();
   } else if (m.type === "stop") {
     layout = null;
-    if (timer !== null) clearTimeout(timer);
+    if (timer !== null) scope.clearTimeout(timer);
     timer = null;
   }
 };

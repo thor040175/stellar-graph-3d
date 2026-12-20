@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.1
+
+- Code cleanup for the automated review: the layout worker calls its timers through the worker scope. No change in behavior.
+
 ## 1.6.0
 
 - The layout now runs in a background worker. Large vaults no longer stall the graph while the stars settle: camera, hover and effects stay smooth from the first second, and the layout keeps settling at full speed even when the frame rate is low. If the worker cannot start, the layout runs as before.
