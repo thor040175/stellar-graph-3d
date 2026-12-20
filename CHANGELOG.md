@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- New setting "Folder colors": one line per folder (`Projects = #ff8800`), stored in the plugin's `data.json`, so colors sync with your vault and can be set up in advance. An entry also covers its subfolders, the most specific one wins. Colors picked in the legend still take precedence, and the palette fills in the rest.
+- New button "Import colors from Obsidian's graph": copies the core graph's color groups that use a `path:` query, so the 3D graph can match your existing color groups. (#1, thanks @Arraazzii)
+
 ## 1.4.1
 
 - Code cleanup: fixed two type warnings in the alias title lookup. No change in behavior.
