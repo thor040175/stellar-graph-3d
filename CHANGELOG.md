@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.1
 
 - The "Folder colors" setting now explains that colors picked in the legend take precedence, and how to reset them. README has a new "Folder colors" section on the order of precedence.
 
