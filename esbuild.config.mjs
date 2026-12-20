@@ -21,6 +21,32 @@ const deploy = () => {
   }
 };
 
+// The layout worker is bundled on its own and embedded into main.js as a string
+// (import "virtual:layout-worker"), so the plugin still ships as a single main.js.
+const workerPlugin = {
+  name: "layout-worker",
+  setup(build) {
+    build.onResolve({ filter: /^virtual:layout-worker$/ }, (args) => ({ path: args.path, namespace: "layout-worker" }));
+    build.onLoad({ filter: /.*/, namespace: "layout-worker" }, async () => {
+      const res = await esbuild.build({
+        entryPoints: ["src/layout.worker.ts"],
+        bundle: true,
+        format: "iife",
+        target: "es2020",
+        minify: !watch,
+        write: false,
+        metafile: true,
+        logLevel: "silent",
+      });
+      return {
+        contents: res.outputFiles[0].text,
+        loader: "text",
+        watchFiles: Object.keys(res.metafile.inputs).map((f) => path.resolve(f)),
+      };
+    });
+  },
+};
+
 const ctx = await esbuild.context({
   entryPoints: ["src/main.ts"],
   bundle: true,
@@ -31,7 +57,7 @@ const ctx = await esbuild.context({
   minify: !watch,
   sourcemap: watch ? "inline" : false,
   logLevel: "info",
-  plugins: [{ name: "deploy", setup(build) { build.onEnd(deploy); } }],
+  plugins: [workerPlugin, { name: "deploy", setup(build) { build.onEnd(deploy); } }],
 });
 
 if (watch) {

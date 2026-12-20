@@ -72,3 +72,9 @@
 .n3d-root.view-content{padding:0}
 .n3d-hint{margin-top:6px;opacity:.7}
 .n3d-root .n3d-hidden{display:none}
+.n3d-filterbar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;font-size:11px;color:#aab3e0}
+.n3d-filterbar button{background:rgba(10,12,24,.6);color:#cfd6ff;border:1px solid rgba(255,255,255,.12);border-radius:5px;padding:2px 8px;font-size:11px;cursor:pointer;box-shadow:none}
+.n3d-filterbar button.active{background:rgba(120,140,255,.35);color:#fff;border-color:rgba(160,175,255,.6)}
+.n3d-toggle{margin-top:4px;color:#cfd6ff}
+.n3d-toggle::before{content:"\25C9  ";opacity:.8}
+.n3d-toggle.off::before{content:"\25CB  "}

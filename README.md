@@ -32,6 +32,9 @@ Galaxy mode (expansion layout with age colors): the oldest notes sit outside in 
 
 **Navigation**
 - Search with fly-to, focus mode, hover cards with a preview, minimap
+- Search syntax: `path:Daily/`, `file:Index`, `-path:Archive` to exclude, `"exact phrase"`; **Matches only** hides the rest
+- Keyboard flight: W A S D, Q/E for down/up, Shift for speed, F flies to the selected note, R back to the overview
+- Legend switches to hide orphan notes and dark matter
 - Clickable legend: filter folders, pick your own folder colors
 - Folder colors from the settings (`Projects = #ff8800`), or imported from the color groups of Obsidian's own graph
 - Route: shortest link path between two notes
@@ -95,7 +98,7 @@ Each folder's color comes from the first of these that has one:
 
 ## Performance
 
-Everything runs locally in your vault. Vaults with a few thousand notes run smoothly on a desktop GPU (a fictional test vault with about 2,600 notes stayed above 60 frames per second, one with about 4,800 notes above 35). On slower machines turn on *Performance mode*, or leave *Throttle effects automatically* on: the plugin lowers its effects when the frame rate stays low. *Show frame rate* in the settings displays the current numbers.
+Everything runs locally in your vault. Vaults with a few thousand notes run smoothly on a desktop GPU (a fictional test vault with about 2,600 notes stayed above 60 frames per second, one with about 4,800 notes above 35). The layout runs in a background worker, so even while a large vault settles the graph stays responsive. On slower machines turn on *Performance mode*, or leave *Throttle effects automatically* on: the plugin lowers its effects when the frame rate stays low. *Show frame rate* in the settings displays the current numbers.
 
 ## Privacy
 

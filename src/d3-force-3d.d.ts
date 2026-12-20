@@ -26,6 +26,7 @@ declare module "d3-force-3d" {
     alphaDecay(value: number): Simulation;
     restart(): Simulation;
     stop(): Simulation;
+    tick(iterations?: number): Simulation;
   }
 
   export function forceSimulation(nodes: SimNode[], numDimensions?: number): Simulation;

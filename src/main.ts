@@ -7,7 +7,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { createSky } from "./sky";
-import { forceSimulation, forceLink, forceManyBody, forceCenter } from "d3-force-3d";
+import { startLayout } from "./layoutClient";
 
 const VIEW_TYPE = "stellar-graph";
 const PALETTES: Record<string, number[]> = {
@@ -42,12 +42,12 @@ const DEFAULTS: Settings = {
 
 interface GNode { id: string; path: string; name: string; file: string; folder: string; deg: number; mtime: number; ctime: number; x?: number; y?: number; z?: number; vx?: number; vy?: number; vz?: number; }
 interface AppWithSettings { setting?: { open?: () => void; openTabById?: (id: string) => void } }
-type SimForce = ((alpha: number) => void) & { initialize?: () => void };
 interface GLink { source: string | GNode; target: string | GNode; }
 interface Saved {
   cam?: number[]; target?: number[]; selected?: string[]; focusOn?: boolean;
   colorMode?: "folder" | "age"; expansion?: boolean; folderGroup?: boolean; disc?: boolean; tilt?: number; spinSpeed?: number; colors?: Record<string, string>;
   pos?: Record<string, number[]>; query?: string; route?: string[]; tag?: string; sig?: string; mini?: number[];
+  filter?: boolean; hideOrphans?: boolean; hideDark?: boolean;
 }
 
 // ---- Texte (Deutsch / Englisch) ----
@@ -71,7 +71,7 @@ const STR: Record<"de" | "en", Record<string, string>> = {
     speedTip: "Tempo der Zeitreise: 0,25× bis 4×.",
     sliderTip: "Zeitreise: Notizen nach ihrer Entstehung ein- und ausblenden.",
     miniTip: "Minimap: Klick verschiebt die Kamera dorthin. Ziehen dreht die Karte, Doppelklick setzt sie zurück.",
-    searchTip: "Notiz suchen, oder mit # einen Tag als Sternbild anzeigen.",
+    searchTip: "Notiz suchen (auch path:, file:, -ausschließen, \"Phrase\"), oder mit # einen Tag als Sternbild anzeigen.",
     legendTip: "Klick: nur diesen Ordner zeigen (mehrere möglich). Klick auf den Punkt: Farbe ändern.",
     helpTitle: "Kurzanleitung", helpTip: "Kurzanleitung zeigen",
     help1: "Klick|Notiz neben dem Graphen öffnen", help2: "Strg/Cmd + Klick|Notiz in neuem Reiter öffnen",
@@ -80,6 +80,12 @@ const STR: Record<"de" | "en", Record<string, string>> = {
     help7: "Route|Kürzester Link-Weg zwischen zwei Notizen", help8: "Violette Punkte|Dunkle Materie: Links auf fehlende Notizen, Klick legt sie an",
     help9: "Rötliche / bläuliche Punkte|Monde: offene Aufgaben · Planeten: Anhänge", help10: "Zeitleiste|▶ abspielen · ⏺ als Video aufnehmen · Tempo-Knopf",
     help11: "Esc|Route, Sternbild, Hilfe oder Kinomodus beenden",
+    help12: "W A S D · Q E|Frei fliegen (Q runter, E hoch, Umschalt = dreifaches Tempo)",
+    help13: "F · R|Zur gewählten Notiz fliegen · zurück zur Übersicht",
+    help14: "Suche|path:Ordner · file:Name · -ausschließen · \"genaue Phrase\"",
+    filterBtn: "Nur Treffer", filterTip: "Blendet alle Notizen aus, die nicht zur Suche passen.", hits: "{0} Treffer",
+    orphansRow: "Verwaiste Notizen ({0})", orphansTip: "Notizen ohne Links ein- oder ausblenden.",
+    darkRow: "Dunkle Materie ({0})", darkTip: "Links auf noch nicht vorhandene Notizen ein- oder ausblenden.",
     throttle: "Niedrige Bildrate: Effekte wurden automatisch reduziert. Mehr Optionen in den Einstellungen (Performance-Modus).",
     sDense: "Dichter, heller Kern", sDenseD: "Schaltet die Helligkeits- und Dichte-Anpassungen für große Vaults ab: Im Expansionsmodus sitzen alle Notizen dicht im Kern, der Kern leuchtet maximal.",
     sStats: "Bildrate anzeigen", sStatsD: "Zeigt Bildrate, Zahl der Notizen und Links und die Effekt-Stufe oben im Graphen. Praktisch zum Testen großer Vaults.",
@@ -144,7 +150,7 @@ const STR: Record<"de" | "en", Record<string, string>> = {
     speedTip: "Time travel speed: 0.25× to 4×.",
     sliderTip: "Time travel: show and hide notes by creation date.",
     miniTip: "Minimap: click moves the camera there. Drag to rotate the map, double click resets it.",
-    searchTip: "Find a note, or type # to show a tag as a constellation.",
+    searchTip: "Find a note (also path:, file:, -exclude, \"phrase\"), or type # to show a tag as a constellation.",
     legendTip: "Click: show only this folder (several possible). Click the dot: change color.",
     helpTitle: "Quick guide", helpTip: "Show quick guide",
     help1: "Click|Open the note beside the graph", help2: "Ctrl/Cmd + click|Open the note in a new tab",
@@ -153,6 +159,12 @@ const STR: Record<"de" | "en", Record<string, string>> = {
     help7: "Route|Shortest link path between two notes", help8: "Violet points|Dark matter: links to missing notes, click creates them",
     help9: "Reddish / bluish points|Moons: open tasks · Planets: attachments", help10: "Timeline|▶ play · ⏺ record as video · speed button",
     help11: "Esc|End route, constellation, guide or cinema mode",
+    help12: "W A S D · Q E|Fly freely (Q down, E up, Shift = triple speed)",
+    help13: "F · R|Fly to the selected note · back to the overview",
+    help14: "Search|path:folder · file:name · -exclude · \"exact phrase\"",
+    filterBtn: "Matches only", filterTip: "Hides every note that does not match the search.", hits: "{0} matches",
+    orphansRow: "Orphan notes ({0})", orphansTip: "Show or hide notes without links.",
+    darkRow: "Dark matter ({0})", darkTip: "Show or hide links to notes that do not exist yet.",
     throttle: "Low frame rate: effects were reduced automatically. More options in the settings (performance mode).",
     sDense: "Dense, bright core", sDenseD: "Turns off the brightness and density adjustments for large vaults: in expansion layout all notes sit tightly in the core and the core glows at full strength.",
     sStats: "Show frame rate", sStatsD: "Shows frame rate, number of notes and links and the effect level at the top of the graph. Handy for testing large vaults.",
@@ -417,6 +429,30 @@ const LENS_SHADER = {
     }`,
 };
 
+// ---- Suche: path:, file:, -Ausschluss, "Phrasen"; mehrere Begriffe müssen alle passen ----
+interface QueryTerm { neg: boolean; field: "any" | "path" | "file"; text: string; }
+function parseQuery(q: string): QueryTerm[] {
+  const terms: QueryTerm[] = [];
+  const re = /(-?)(?:(path|file):)?(?:"([^"]*)"?|(\S+))/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(q))) {
+    if (m[0] === "") { re.lastIndex++; continue; }
+    const text = (m[3] ?? m[4] ?? "").toLowerCase();
+    if (!text) continue;
+    terms.push({ neg: m[1] === "-", field: (m[2]?.toLowerCase() as "path" | "file" | undefined) ?? "any", text });
+  }
+  return terms;
+}
+function matchQuery(terms: QueryTerm[], n: { path: string; name: string; file: string }): boolean {
+  const path = n.path.toLowerCase(), name = n.name.toLowerCase(), file = n.file.toLowerCase();
+  return terms.every((tm) => {
+    const hit = tm.field === "path" ? path.includes(tm.text)
+      : tm.field === "file" ? file.includes(tm.text) || name.includes(tm.text)
+      : name.includes(tm.text) || file.includes(tm.text) || path.includes(tm.text);
+    return hit !== tm.neg;
+  });
+}
+
 class GraphView extends ItemView {
   private renderer?: THREE.WebGLRenderer;
   private composer?: EffectComposer;
@@ -621,6 +657,11 @@ class GraphView extends ItemView {
     }
     let fly: { t: number; dur: number; fp: THREE.Vector3; ft: THREE.Vector3; tp: THREE.Vector3; tt: THREE.Vector3 } | null = null;
     const tourQ: number[] = [];
+    // Freier Flug mit der Tastatur (WASD, Q/E, Umschalt = schneller)
+    const FLY_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE"]);
+    const flyKeys = new Set<string>();
+    let flyFast = false;
+    const flyFwd = new THREE.Vector3(), flyRight = new THREE.Vector3(), flyMove = new THREE.Vector3();
 
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
@@ -739,65 +780,22 @@ class GraphView extends ItemView {
 
     // ---- Layout ----
     let folderGroup = !!st.folderGroup;
-    // Mit Gruppen halten Querlinks zwischen Ordnern nur schwach, sonst ziehen Knotenpunkte wie Nøkk alles in die Mitte
-    const linkForce = forceLink<GNode, GLink>(links).id((d) => d.id).distance(34);
-    const applyLinkStrength = () => (linkForce as unknown as { strength: (f: (l: GLink) => number) => void }).strength((l: GLink) => {
-      const a = l.source as GNode, b = l.target as GNode;
-      return folderGroup && typeof a === "object" && typeof b === "object" && a.folder !== b.folder ? 0.02 : 0.4;
-    });
-    applyLinkStrength();
-    const sim = forceSimulation(nodes, 3)
-      .force("link", linkForce)
-      .force("charge", forceManyBody().strength(-140))
-      .force("center", forceCenter(0, 0, 0))
-      .alphaDecay(0.02);
     const layoutSig = JSON.stringify([S.subClusters, S.ageBasis]);
-    if (restored > N * 0.5) sim.alpha(st.sig === layoutSig ? 0.12 : 0.7);
-    const orphanForce: SimForce = (alpha: number) => {
-      orphans.forEach((n, k) => {
-        const r = Math.hypot(n.x ?? 0, n.y ?? 0, n.z ?? 0) || 1;
-        const target = 190 + ((k * 37) % 90);
-        const f = ((target - r) / r) * 0.12 * alpha;
-        n.vx = (n.vx ?? 0) + (n.x ?? 0) * f; n.vy = (n.vy ?? 0) + (n.y ?? 0) * f; n.vz = (n.vz ?? 0) + (n.z ?? 0) * f;
-      });
-    };
-    orphanForce.initialize = () => {};
-    sim.force("orphan", orphanForce);
+    // Startpositionen für Notizen ohne gespeicherte Position (wie d3: Phyllotaxis auf einer Kugel)
+    nodes.forEach((n, i) => {
+      if (n.x !== undefined && n.y !== undefined && n.z !== undefined) return;
+      const r = 10 * Math.cbrt(0.5 + i), roll = i * Math.PI * (3 - Math.sqrt(5)), yaw = (i * Math.PI * 20) / (9 + Math.sqrt(221));
+      n.x = r * Math.sin(roll) * Math.cos(yaw); n.y = r * Math.cos(roll); n.z = r * Math.sin(roll) * Math.sin(yaw);
+    });
     // Expansion: das Älteste außen, das Frischeste im Kern
     const ageR = new Float32Array(N);
     [...nodes.keys()].sort((a, b) => ageOf(nodes[a]) - ageOf(nodes[b])).forEach((i, r) => { ageR[i] = shell(1 - r / Math.max(1, N - 1)); });
-    const ageForce: SimForce = (alpha: number) => {
-      if (!expansion || folderGroup) return; // mit Gruppen altern die Ordner-Anker statt der Einzelsterne
-      nodes.forEach((n, i) => {
-        if (isOrphan[i]) return;
-        const r = Math.hypot(n.x ?? 0, n.y ?? 0, n.z ?? 0) || 1;
-        const f = ((ageR[i] - r) / r) * 0.8 * alpha;
-        n.vx = (n.vx ?? 0) + (n.x ?? 0) * f; n.vy = (n.vy ?? 0) + (n.y ?? 0) * f; n.vz = (n.vz ?? 0) + (n.z ?? 0) * f;
-      });
-    };
-    ageForce.initialize = () => {};
-    sim.force("age", ageForce);
     // Unterordner als Sternhaufen: Notizen im selben Unterordner (unterhalb der eingestellten Ordnertiefe) werden zu ihrem Schwerpunkt gezogen
     const groups = new Map<string, number[]>();
     nodes.forEach((n, i) => {
       const parts = n.path.split("/");
       if (parts.length >= depth + 2 && !isOrphan[i]) { const key = parts.slice(0, -1).join("/"); (groups.get(key) ?? groups.set(key, []).get(key)!).push(i); }
     });
-    const clusterGroups = [...groups.values()].filter((g) => g.length >= 3);
-    const clusterForce: SimForce = (alpha: number) => {
-      if (!S.subClusters) return;
-      clusterGroups.forEach((g) => {
-        let cx = 0, cy = 0, cz = 0;
-        g.forEach((i) => { cx += nodes[i].x ?? 0; cy += nodes[i].y ?? 0; cz += nodes[i].z ?? 0; });
-        cx /= g.length; cy /= g.length; cz /= g.length;
-        g.forEach((i) => {
-          const n = nodes[i];
-          n.vx = (n.vx ?? 0) + (cx - (n.x ?? 0)) * 0.25 * alpha; n.vy = (n.vy ?? 0) + (cy - (n.y ?? 0)) * 0.25 * alpha; n.vz = (n.vz ?? 0) + (cz - (n.z ?? 0)) * 0.25 * alpha;
-        });
-      });
-    };
-    clusterForce.initialize = () => {};
-    sim.force("cluster", clusterForce);
     // Hauptordner als Wolken: jeder Ordner hat einen Anker auf einer Kugel (Fibonacci-Verteilung).
     // Mit Expansion liegt der Anker umso weiter außen, je älter der Ordner im Mittel ist.
     const folderIdx = new Map<string, number[]>();
@@ -807,21 +805,25 @@ class GraphView extends ItemView {
       const y = 1 - (2 * (k + 0.5)) / folderList.length, rr = Math.sqrt(Math.max(0, 1 - y * y)), th = k * 2.399963;
       return { ids, dx: Math.cos(th) * rr, dy: y, dz: Math.sin(th) * rr, age: ids.reduce((s, i) => s + ageR[i], 0) / ids.length };
     });
-    const folderForce: SimForce = (alpha: number) => {
-      if (!folderGroup) return;
-      anchors.forEach((a) => {
-        const R = expansion ? 0.9 * a.age : 100, tx = a.dx * R, ty = a.dy * R, tz = a.dz * R;
-        a.ids.forEach((i) => {
-          const n = nodes[i];
-          n.vx = (n.vx ?? 0) + (tx - (n.x ?? 0)) * 0.6 * alpha; n.vy = (n.vy ?? 0) + (ty - (n.y ?? 0)) * 0.6 * alpha; n.vz = (n.vz ?? 0) + (tz - (n.z ?? 0)) * 0.6 * alpha;
-        });
-      });
-    };
-    folderForce.initialize = () => {};
-    sim.force("folders", folderForce);
+    const linkS = links.map((l) => idx.get(typeof l.source === "string" ? l.source : l.source.id)!);
+    const linkT = links.map((l) => idx.get(typeof l.target === "string" ? l.target : l.target.id)!);
+    const layoutPos = new Float32Array(N * 3);
+    nodes.forEach((n, i) => { layoutPos[i * 3] = n.x ?? 0; layoutPos[i * 3 + 1] = n.y ?? 0; layoutPos[i * 3 + 2] = n.z ?? 0; });
+    const layoutLinks = new Uint32Array(links.length * 2);
+    links.forEach((_, k) => { layoutLinks[k * 2] = linkS[k]; layoutLinks[k * 2 + 1] = linkT[k]; });
+    const layoutFlags = () => ({ expansion, folderGroup, subClusters: S.subClusters });
+    // Das Layout läuft in einem Web Worker, damit große Vaults den Hauptthread nicht blockieren
+    const layout = startLayout({
+      pos: layoutPos, links: layoutLinks,
+      folder: Int32Array.from(nodes, (n) => folders.indexOf(n.folder)),
+      orphan: Uint8Array.from(isOrphan, (o) => (o ? 1 : 0)),
+      ageR, clusters: [...groups.values()].filter((g) => g.length >= 3), anchors,
+      flags: { expansion: !!st.expansion, folderGroup, subClusters: S.subClusters },
+      alpha: restored > N * 0.5 ? (st.sig === layoutSig ? 0.12 : 0.7) : 1,
+    }, (pos) => {
+      for (let i = 0; i < N; i++) { const n = nodes[i]; n.x = pos[i * 3]; n.y = pos[i * 3 + 1]; n.z = pos[i * 3 + 2]; }
+    });
 
-    const linkS = links.map((l) => idx.get((l.source as GNode).id)!);
-    const linkT = links.map((l) => idx.get((l.target as GNode).id)!);
     const linkKey = links.map((_, k) => Math.min(linkS[k], linkT[k]) * N + Math.max(linkS[k], linkT[k]));
     const neighbors = nodes.map(() => new Set<number>());
     links.forEach((_, k) => { neighbors[linkS[k]].add(linkT[k]); neighbors[linkT[k]].add(linkS[k]); });
@@ -881,7 +883,9 @@ class GraphView extends ItemView {
 
     // ---- Zustand ----
     const selected = new Set<string>(st.selected ?? []);
-    const inSel = (n: GNode) => selected.size === 0 || selected.has(n.folder);
+    let filterOn = !!st.filter, hideOrphans = !!st.hideOrphans, hideDark = !!st.hideDark;
+    let filterIds: Set<string> | null = null;
+    const inSel = (n: GNode) => (selected.size === 0 || selected.has(n.folder)) && (!hideOrphans || n.deg > 0) && (!filterIds || filterIds.has(n.id));
     let focusOn = !!st.focusOn;
     let focusNode: GNode | null = null;
     let colorMode: "folder" | "age" = st.colorMode ?? "folder";
@@ -1049,6 +1053,16 @@ class GraphView extends ItemView {
       row.appendText(f);
     });
     refreshLegend();
+    // Schalter: verwaiste Notizen und Dunkle Materie (Links auf fehlende Notizen) aus- und einblenden
+    const togRow = (text: string, tip: string, get: () => boolean, set: (v: boolean) => void) => {
+      const row = legend.createDiv({ cls: "n3d-row n3d-toggle", text });
+      row.title = tip;
+      const sync = () => row.toggleClass("off", get());
+      row.onclick = () => { set(!get()); sync(); };
+      sync();
+    };
+    togRow(t("orphansRow", orphans.length), t("orphansTip"), () => hideOrphans, (v) => { hideOrphans = v; });
+    if (dmCount) togRow(t("darkRow", dmCount), t("darkTip"), () => hideDark, (v) => { hideDark = v; });
     legend.createDiv({ cls: "n3d-hint", text: t("pulseHint", S.pulseDays) });
 
     const ui = root.createDiv({ cls: "n3d-ui" });
@@ -1069,13 +1083,12 @@ class GraphView extends ItemView {
     });
     const expBtn = mkBtn(t("expansion"), () => {
       expansion = !expansion; expBtn.toggleClass("active", expansion);
-      sim.alpha(1).restart();
+      layout.setFlags(layoutFlags()); layout.reheat(1);
     });
     expBtn.toggleClass("active", expansion);
     const grpBtn = mkBtn(t("folderGroup"), () => {
       folderGroup = !folderGroup; grpBtn.toggleClass("active", folderGroup);
-      applyLinkStrength();
-      sim.alpha(1).restart();
+      layout.setFlags(layoutFlags()); layout.reheat(1);
     });
     grpBtn.title = t("folderGroupTip");
     grpBtn.toggleClass("active", folderGroup);
@@ -1100,7 +1113,7 @@ class GraphView extends ItemView {
       if (master && audioCtx) master.gain.setTargetAtTime(soundOn ? S.volume * 0.5 : 0, audioCtx.currentTime, 0.2);
     });
     soundBtn.toggleClass("active", soundOn);
-    mkBtn(t("reorder"), () => sim.alpha(1).restart()).title = t("reorderTip");
+    mkBtn(t("reorder"), () => layout.reheat(1)).title = t("reorderTip");
     mkBtn(t("reset"), () => flyTo(new THREE.Vector3(0, 0, 320), new THREE.Vector3(0, 0, 0))).title = t("resetTip");
     const statsEl = root.createDiv({ cls: "n3d-stats" });
     statsEl.style.display = S.showStats ? "" : "none";
@@ -1108,7 +1121,7 @@ class GraphView extends ItemView {
     const help = root.createDiv({ cls: "n3d-help" });
     help.addClass("n3d-hidden");
     help.createDiv({ cls: "h", text: t("helpTitle") });
-    for (let k = 1; k <= 11; k++) {
+    for (let k = 1; k <= 14; k++) {
       const [key, desc] = t("help" + k).split("|");
       const r = help.createDiv({ cls: "r" });
       r.createSpan({ cls: "k", text: key }); r.createSpan({ cls: "d", text: desc });
@@ -1146,6 +1159,10 @@ class GraphView extends ItemView {
     sIn.title = t("searchTip");
     const chip = search.createDiv({ cls: "n3d-chip" });
     chip.addClass("n3d-hidden");
+    const fBar = search.createDiv({ cls: "n3d-filterbar n3d-hidden" });
+    const fCount = fBar.createSpan({ cls: "n3d-fcount" });
+    const fBtn = fBar.createEl("button", { text: t("filterBtn") });
+    fBtn.title = t("filterTip");
     const sList = search.createDiv({ cls: "n3d-results" });
     const goTo = (n: GNode) => { const i = idx.get(n.id)!; flyToNode(i); spawnRipple(i, performance.now() / 1000); };
 
@@ -1204,9 +1221,12 @@ class GraphView extends ItemView {
       if (fly) flyTo(c.clone().add(dir.multiplyScalar(r * 2.1 + 60)), c.clone());
     };
 
+    let lastTerms: QueryTerm[] = [];
     const doSearch = () => {
-      const q = sIn.value.trim().toLowerCase();
-      sList.empty(); searchHits = new Set();
+      const raw = sIn.value.trim();
+      const q = raw.toLowerCase();
+      sList.empty(); searchHits = new Set(); filterIds = null; lastTerms = [];
+      fBar.addClass("n3d-hidden");
       if (!q) return;
       if (q.startsWith("#")) {
         [...tagIndex.entries()].filter(([tg]) => tg.toLowerCase().includes(q)).sort((a, b) => b[1].size - a[1].size).slice(0, 8).forEach(([tg, set]) => {
@@ -1215,8 +1235,15 @@ class GraphView extends ItemView {
         });
         return;
       }
-      const hits = nodes.filter((n) => n.name.toLowerCase().includes(q) || n.file.toLowerCase().includes(q));
-      hits.slice(0, 80).forEach((n) => searchHits.add(n.id));
+      lastTerms = parseQuery(raw);
+      if (!lastTerms.length) return;
+      const hits = nodes.filter((n) => matchQuery(lastTerms, n));
+      fBar.removeClass("n3d-hidden");
+      fCount.setText(t("hits", hits.length));
+      fBtn.toggleClass("active", filterOn);
+      if (filterOn) filterIds = new Set(hits.map((n) => n.id));
+      // Nur positive Begriffe heben Sterne hervor; ein reiner Ausschluss filtert nur
+      if (lastTerms.some((tm) => !tm.neg)) hits.slice(0, 80).forEach((n) => searchHits.add(n.id));
       sList.style.setProperty("--n3d-rows", String(S.searchRows));
       hits.slice(0, 80).forEach((n) => {
         const it = sList.createDiv({ cls: "n3d-result", text: n.name });
@@ -1225,13 +1252,14 @@ class GraphView extends ItemView {
         it.onclick = () => goTo(n);
       });
     };
+    fBtn.onclick = () => { filterOn = !filterOn; doSearch(); };
     sIn.oninput = doSearch;
     sIn.onkeydown = (e) => {
       e.stopPropagation();
       const q = sIn.value.trim().toLowerCase();
       if (e.key === "Enter" && q) {
         if (q.startsWith("#")) { const tg = [...tagIndex.keys()].find((x) => x.toLowerCase().includes(q)); if (tg) { setTag(tg); sIn.value = ""; sList.empty(); } }
-        else { const n = nodes.find((x) => x.name.toLowerCase().includes(q) || x.file.toLowerCase().includes(q)); if (n) goTo(n); }
+        else if (lastTerms.length) { const n = nodes.find((x) => matchQuery(lastTerms, x)); if (n) goTo(n); }
       }
       if (e.key === "Escape") { sIn.value = ""; doSearch(); }
     };
@@ -1447,16 +1475,45 @@ class GraphView extends ItemView {
       void openBeside(hovered.path, e.ctrlKey || e.metaKey);
     };
     const onDbl = () => { if (hovered && !routeMode) flyToNode(idx.get(hovered.id)!); };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || root.clientWidth === 0) return;
-      if (!help.hasClass("n3d-hidden")) help.addClass("n3d-hidden");
-      else if (cinema.on) exitCinema(); else if (spot || routeMode) clearSpot();
+    // Tastatur: nur wenn dieser Graph der aktive Tab ist und kein Eingabefeld den Fokus hat
+    const keyTarget = (e: KeyboardEvent) => {
+      if (root.clientWidth === 0 || this.app.workspace.getActiveViewOfType(GraphView) !== this) return false;
+      const el = e.target as HTMLElement | null;
+      return !(el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable));
     };
+    const onKey = (e: KeyboardEvent) => {
+      flyFast = e.shiftKey;
+      if (!keyTarget(e)) return;
+      if (e.key === "Escape") {
+        if (!help.hasClass("n3d-hidden")) help.addClass("n3d-hidden");
+        else if (cinema.on) exitCinema(); else if (spot || routeMode) clearSpot();
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.code;
+      if (FLY_KEYS.has(k)) {
+        e.preventDefault();
+        if (cinema.on) exitCinema();
+        fly = null; tourQ.length = 0; controls.autoRotate = false;
+        flyKeys.add(k);
+      } else if (k === "KeyF" && !e.repeat) {
+        const n = focusNode ?? hovered;
+        if (n) { e.preventDefault(); flyToNode(idx.get(n.id)!); }
+      } else if (k === "KeyR" && !e.repeat) {
+        e.preventDefault();
+        if (cinema.on) exitCinema();
+        flyTo(new THREE.Vector3(0, 0, 320), new THREE.Vector3(0, 0, 0));
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => { flyFast = e.shiftKey; flyKeys.delete(e.code); };
+    const onBlur = () => { flyKeys.clear(); flyFast = false; };
     dom.addEventListener("pointermove", onMove);
     dom.addEventListener("pointerdown", onDown);
     dom.addEventListener("pointerup", onUp);
     dom.addEventListener("dblclick", onDbl);
     window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
 
     // ---- Live-Updates ----
     this.live = {
@@ -1479,7 +1536,7 @@ class GraphView extends ItemView {
       this.state = {
         cam: camera.position.toArray(), target: controls.target.toArray(),
         selected: [...selected], focusOn, colorMode, expansion, folderGroup, disc, colors: custom, tilt: tiltDeg, spinSpeed, pos,
-        query: sIn.value, route: lastRoute ?? undefined, tag: activeTag ?? undefined, sig: layoutSig, mini: [miniYaw, miniPitch],
+        query: sIn.value, filter: filterOn, hideOrphans, hideDark, route: lastRoute ?? undefined, tag: activeTag ?? undefined, sig: layoutSig, mini: [miniYaw, miniPitch],
       };
       try { this.app.saveLocalStorage(this.storeKey(), this.state); } catch { /* egal */ }
     };
@@ -1527,7 +1584,7 @@ class GraphView extends ItemView {
       const rawDt = nowT - lastT;
       const dt = Math.min(0.05, rawDt); lastT = nowT; frameNo++;
       if (rawDt > 0 && rawDt < 0.25) fpsEma += (1 / rawDt - fpsEma) * 0.05;
-      if (S.showStats && frameNo % 20 === 0) statsEl.setText(`${Math.round(fpsEma)} fps · ${N} notes · ${links.length} links · effects ${quality === 0 ? "full" : quality === 1 ? "reduced" : "minimal"} · ${renderer.info.render.calls} draw calls`);
+      if (S.showStats && frameNo % 20 === 0) statsEl.setText(`${Math.round(fpsEma)} fps · ${N} notes · ${links.length} links · effects ${quality === 0 ? "full" : quality === 1 ? "reduced" : "minimal"} · ${renderer.info.render.calls} draw calls · layout ${layout.mode()}`);
       if (S.autoThrottle && !S.performance && frameNo > 180 && rawDt > 0 && rawDt < 0.25 && !rec) {
         fpsAvg += (1 / rawDt - fpsAvg) * 0.04;
         slowFrames = fpsAvg < 38 ? slowFrames + 1 : 0;
@@ -1536,6 +1593,23 @@ class GraphView extends ItemView {
         else if (quality > 0 && fastFrames > 600 && nowT - lastDowngrade > upDelay) { fastFrames = 0; upgrade(nowT); }
       }
 
+      // Freier Flug: Kamera und Drehpunkt bewegen sich gemeinsam, so bleibt das Drehen mit der Maus stimmig
+      if (flyKeys.size) {
+        const k = (c: string) => (flyKeys.has(c) ? 1 : 0);
+        flyFwd.subVectors(controls.target, camera.position);
+        const dist = flyFwd.length();
+        flyFwd.normalize();
+        flyRight.crossVectors(flyFwd, camera.up).normalize();
+        flyMove.set(0, 0, 0)
+          .addScaledVector(flyFwd, k("KeyW") - k("KeyS"))
+          .addScaledVector(flyRight, k("KeyD") - k("KeyA"))
+          .addScaledVector(camera.up, k("KeyE") - k("KeyQ"));
+        if (flyMove.lengthSq() > 0) {
+          const speed = Math.max(40, dist * 0.9) * (flyFast ? 3 : 1);
+          flyMove.normalize().multiplyScalar(speed * dt);
+          camera.position.add(flyMove); controls.target.add(flyMove);
+        }
+      }
       // Kamera-Flug, Route-Tour, Kino
       if (fly) {
         fly.t += dt;
@@ -1575,6 +1649,7 @@ class GraphView extends ItemView {
       }
 
       // Render-Positionen
+      layout.frame();
       orbAng += dt * 0.03 * spinSpeed;
       const ca = Math.cos(orbAng), sa = Math.sin(orbAng);
       discK += ((disc ? 1 : 0) - discK) * Math.min(1, dt * 1.6);
@@ -1617,7 +1692,7 @@ class GraphView extends ItemView {
       hovered = hit ? (hit.object.userData.node as GNode) : null;
       const W = w(), H = h();
       dmHover = -1;
-      if (!hovered && !cinema.on && dmCount) {
+      if (!hovered && !cinema.on && dmCount && !hideDark) {
         let best = 13;
         for (let k = 0; k < dmCount; k++) {
           tmp.copy(dmP[k]).project(camera);
@@ -1708,7 +1783,7 @@ class GraphView extends ItemView {
         dmPosArr[k * 3] = dmP[k].x; dmPosArr[k * 3 + 1] = dmP[k].y; dmPosArr[k * 3 + 2] = dmP[k].z;
         let b = 0.55 + 0.25 * Math.sin(nowT * 1.3 + k);
         const lit = ai >= 0 ? d.srcs.includes(ai) : spot ? d.srcs.some((s) => spot!.has(s)) : true;
-        b *= vis * act * (lit ? 1 : 0.12) * (k === dmHover ? 2.6 : 1);
+        b *= vis * act * (lit ? 1 : 0.12) * (k === dmHover ? 2.6 : 1) * (hideDark ? 0 : 1);
         dmColArr[k * 3] = DM_COL.r * b; dmColArr[k * 3 + 1] = DM_COL.g * b; dmColArr[k * 3 + 2] = DM_COL.b * b;
       }
       if (dmCount) {
@@ -1717,7 +1792,7 @@ class GraphView extends ItemView {
           const o = j * 6;
           dmLinePos[o] = dmP[k].x; dmLinePos[o + 1] = dmP[k].y; dmLinePos[o + 2] = dmP[k].z;
           dmLinePos[o + 3] = P[s].x; dmLinePos[o + 4] = P[s].y; dmLinePos[o + 5] = P[s].z;
-          const f = Math.min(1, appear[s]) * (inSel(nodes[s]) ? 1 : 0) * (ai >= 0 ? (s === ai ? 1 : 0.03) : spot ? (spot.has(s) ? 0.8 : 0.03) : 0.35) * 0.55;
+          const f = Math.min(1, appear[s]) * (inSel(nodes[s]) && !hideDark ? 1 : 0) * (ai >= 0 ? (s === ai ? 1 : 0.03) : spot ? (spot.has(s) ? 0.8 : 0.03) : 0.35) * 0.55;
           dmLineCol[o] = dmLineCol[o + 3] = DM_COL.r * f; dmLineCol[o + 1] = dmLineCol[o + 4] = DM_COL.g * f; dmLineCol[o + 2] = dmLineCol[o + 5] = DM_COL.b * f;
         });
         dmLineGeo.attributes.position.needsUpdate = true; dmLineGeo.attributes.color.needsUpdate = true;
@@ -1943,7 +2018,9 @@ class GraphView extends ItemView {
       stopRec();
       window.clearInterval(saveTimer);
       window.removeEventListener("keydown", onKey);
-      sim.stop();
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+      layout.stop();
       sky?.dispose();
       dom.removeEventListener("pointermove", onMove);
       dom.removeEventListener("pointerdown", onDown);
