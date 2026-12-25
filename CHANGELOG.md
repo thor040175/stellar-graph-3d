@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.2
+
+- New account name: the author is now called noekk-werft on GitHub, and the coffee link has moved. No change in behavior.
+
 ## 1.6.1
 
 - Code cleanup for the automated review: the layout worker calls its timers through the worker scope. No change in behavior.

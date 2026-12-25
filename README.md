@@ -2,7 +2,7 @@
 
 A 3D graph view for [Obsidian](https://obsidian.md) that looks like a galaxy. Notes are stars, links are comets' paths, folders are nebulae.
 
-<a href="https://buymeacoffee.com/thor040175"><img src="docs/buy-me-a-coffee.svg" alt="Buy me a coffee" width="200"></a>
+<a href="https://buymeacoffee.com/noekkwerft"><img src="docs/buy-me-a-coffee.svg" alt="Buy me a coffee" width="200"></a>
 
 ![A vault as a galaxy: folders are colored star clusters, hubs are bright cores](docs/hero.jpg)
 
@@ -68,7 +68,7 @@ Updates arrive through Obsidian's normal plugin updates.
 
 ### Manual installation
 
-1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/thor040175/stellar-graph-3d/releases/latest).
+1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/noekk-werft/stellar-graph-3d/releases/latest).
 2. Put them in `<your vault>/.obsidian/plugins/stellar-graph/`.
 3. Reload Obsidian and enable **Stellar Graph 3D** under *Settings → Community plugins*.
 
@@ -117,7 +117,7 @@ Built with TypeScript, [three.js](https://threejs.org) and [d3-force-3d](https:/
 
 ## Support
 
-Stellar Graph 3D is free and open source. If it makes exploring your notes more fun, you can [buy me a coffee](https://buymeacoffee.com/thor040175). Thank you!
+Stellar Graph 3D is free and open source. If it makes exploring your notes more fun, you can [buy me a coffee](https://buymeacoffee.com/noekkwerft). Thank you!
 
 ## Credits and licenses
 
